@@ -12,7 +12,7 @@ app.use(cors());
 app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.send("API SilexTech activa");
+  res.send("DB FUNCIONANDO- :VVVV");
 });
 
 app.get("/api/categorias", async (req, res) => {
