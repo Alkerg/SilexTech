@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { supabase } from "./src/supabase.js";
+import db from "./src/config/db.js";
 
 dotenv.config();
 
@@ -11,26 +11,46 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-app.get("/", (req, res) => {
-  res.send("DB FUNCIONANDO- :VVVV");
+
+db.query("SELECT NOW()", (err, res) => {
+  if (err) {
+    console.error(" Error conectando :", err.message);
+  } else {
+    console.log(" Conexión exitosa ", res.rows[0].now);
+  }
 });
+
+app.get("/", (req, res) => {
+  res.send("DB FUNCIONANDO ");
+});
+
 
 app.get("/api/categorias", async (req, res) => {
-  const { data, error } = await supabase
-    .from("categorias")
-    .select("*");
+  try {
 
-  if (error) return res.status(500).json({ error: error.message });
-  res.json(data);
+    const resultado = await db.query("SELECT * FROM categorias");
+
+    res.json(resultado.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
-app.get("/api/productos", async (req, res) => {
-  const { data, error } = await supabase
-    .from("productos")
-    .select("*, categorias(nombre)");
 
-  if (error) return res.status(500).json({ error: error.message });
-  res.json(data);
+app.get("/api/productos", async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        p.*, 
+        c.nombre AS categoria_nombre
+      FROM productos p
+      LEFT JOIN categorias c ON p.categoria_id = c.id
+    `;
+    const resultado = await db.query(query);
+    res.json(resultado.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 app.listen(PORT, () => {
