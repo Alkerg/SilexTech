@@ -1,12 +1,10 @@
 import pg from "pg";
-import dotenv from "dotenv";
-
-dotenv.config();
+import environment from "./env.js";
 
 const { Pool } = pg;
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: environment.DATABASE_URL,
   ssl: {
     rejectUnauthorized: false,
   },

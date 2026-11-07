@@ -1,11 +1,10 @@
-import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import environment from "./src/config/env.js";
 import db from "./src/config/db.js";
 import routes from "./src/routes/index.js";
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
 // Uso de middlewares
 app.use(cors());
@@ -28,6 +27,6 @@ app.use("/api", routes);
 
 
 // Ejecución de la aplicacións
-app.listen(PORT, () => {
-  console.log(`Backend corriendo en http://localhost:${PORT}`);
+app.listen(environment.PORT, () => {
+  console.log(`Backend corriendo en http://localhost:${environment.PORT}`);
 });
