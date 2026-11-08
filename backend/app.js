@@ -3,11 +3,15 @@ import cors from "cors";
 import environment from "./src/config/env.js";
 import db from "./src/config/db.js";
 import routes from "./src/routes/index.js";
+import helmet from 'helmet'
+import morgan from 'morgan'
 
 const app = express();
 
 // Uso de middlewares
-app.use(cors());
+app.use(cors()); // Permite acceso publico al frontend
+app.use(helmet()) // Proteccion de headers HTTP
+app.use(morgan('dev')) // Registro de peticiones en consola
 app.use(express.json());
 
 db.query("SELECT NOW()", (err, res) => {
