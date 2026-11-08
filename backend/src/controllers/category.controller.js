@@ -1,4 +1,4 @@
-import * as categoryService from "../services/category.service.js";
+import * as categoryService from '../services/category.service.js';
 
 export async function list(req, res, next) {
   try {

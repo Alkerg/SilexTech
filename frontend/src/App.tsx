@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { getCategorias, getProductos } from "./services/api";
-import type { Categoria, Producto } from "./types/database";
+import { useEffect, useState } from 'react';
+import { getCategorias, getProductos } from './services/api';
+import type { Categoria, Producto } from './types/database';
 
 export function App() {
   const [, setCategorias] = useState<Categoria[]>([]);
@@ -22,6 +22,7 @@ export function App() {
   return (
     <header>
       <div className="bg-red-500" />
+      Hola
     </header>
   );
 }
