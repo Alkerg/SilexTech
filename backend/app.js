@@ -1,36 +1,41 @@
-import express from "express";
-import cors from "cors";
-import environment from "./src/config/env.js";
-import db from "./src/config/db.js";
-import routes from "./src/routes/index.js";
-import helmet from 'helmet'
-import morgan from 'morgan'
+import cors from 'cors';
+import dotenv from 'dotenv';
+import express from 'express';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import environment from './src/config/env.js';
+import db from './src/config/db.js';
+import routes from './src/routes/index.js';
+
+dotenv.config();
 
 const app = express();
 
-// Uso de middlewares
-app.use(cors()); // Permite acceso publico al frontend
-app.use(helmet()) // Proteccion de headers HTTP
-app.use(morgan('dev')) // Registro de peticiones en consola
+app.use(cors());
+app.use(helmet());
+app.use(morgan('dev'));
 app.use(express.json());
 
-db.query("SELECT NOW()", (err, res) => {
-  if (err) {
-    console.error(" Error conectando :", err.message);
-  } else {
-    console.log(" Conexión exitosa ", res.rows[0].now);
+app.get('/', (req, res) => {
+  res.send('DB FUNCIONANDO');
+});
+
+app.get('/health', async (req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.json({ status: 'ok' });
+  } catch (error) {
+    res.status(503).json({ status: 'error', error: error.message });
   }
 });
 
-app.get("/", (req, res) => {
-  res.send("DB FUNCIONANDO ");
+app.use('/api', routes);
+
+app.use((error, req, res, next) => {
+  console.error(error);
+  res.status(500).json({ error: 'Error interno del servidor' });
 });
 
-// Enlace de routers
-app.use("/api", routes);
-
-
-// Ejecución de la aplicacións
 app.listen(environment.PORT, () => {
   console.log(`Backend corriendo en http://localhost:${environment.PORT}`);
 });
