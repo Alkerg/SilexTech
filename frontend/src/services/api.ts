@@ -1,15 +1,42 @@
-import type { Categoria, Producto } from '../types/database';
+import apiClient from './client';
+import type { Categoria, ProductoConCategoria, Usuario } from '../types/database';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const aNumero = (valor: unknown): number => Number(valor);
 
 export const getCategorias = async (): Promise<Categoria[]> => {
-  const res = await fetch(`${API_URL}/categorias`);
-  if (!res.ok) throw new Error('Error cargando categorías');
-  return res.json();
+  const { data } = await apiClient.get<Categoria[]>('/categorias');
+  return data;
 };
 
-export const getProductos = async (): Promise<Producto[]> => {
-  const res = await fetch(`${API_URL}/productos`);
-  if (!res.ok) throw new Error('Error cargando productos');
-  return res.json();
+export const getProductos = async (): Promise<ProductoConCategoria[]> => {
+  const { data } = await apiClient.get<ProductoConCategoria[]>('/productos');
+  return data.map((p) => ({
+    ...p,
+    precio: aNumero(p.precio),
+    precio_oferta: p.precio_oferta === null ? null : aNumero(p.precio_oferta),
+  }));
+};
+
+// --- Autenticación ---
+
+export interface SesionResponse {
+  user: Usuario;
+  token: string;
+}
+
+export interface RegistroData {
+  nombre: string;
+  apellido: string;
+  email: string;
+  password: string;
+}
+
+export const login = async (email: string, password: string): Promise<SesionResponse> => {
+  const { data } = await apiClient.post<SesionResponse>('/auth/login', { email, password });
+  return data;
+};
+
+export const registrar = async (regData: RegistroData): Promise<SesionResponse> => {
+  const { data } = await apiClient.post<SesionResponse>('/auth/register', regData);
+  return data;
 };

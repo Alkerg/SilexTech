@@ -1,4 +1,7 @@
+import { Link } from 'react-router-dom';
+
 interface ProductCardProps {
+  id: number;
   category: string;
   name: string;
   price: number;
@@ -13,6 +16,7 @@ const priceFormatter = new Intl.NumberFormat('en-US', {
 });
 
 export default function ProductCard({
+  id,
   category,
   name,
   price,
@@ -23,17 +27,19 @@ export default function ProductCard({
   const hasDiscount = originalPrice !== undefined;
 
   return (
-    <article className="flex h-[361px] w-[286px] flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    <article className="flex h-90.25 w-71.5 flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex h-48 w-full items-center justify-center rounded-md bg-slate-50 p-4">
         {imageUrl && (
-          <img src={imageUrl} alt={name} className="h-[117px] w-[214px] object-cover" />
+          <img src={imageUrl} alt={name} className="h-29.25 w-53.5 object-cover" />
         )}
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-xs text-slate-400">{category}</span>
-          <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
+          <Link to={`/producto/${id}`}>
+            <h3 className="text-sm font-semibold text-slate-900 hover:underline">{name}</h3>
+          </Link>
         </div>
 
         <div className="flex items-center justify-between">

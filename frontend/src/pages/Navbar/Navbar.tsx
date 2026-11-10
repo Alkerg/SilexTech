@@ -1,57 +1,150 @@
-import Icon from "../../shared/Icon/Icon";
+import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import Icon from '../../shared/Icon/Icon';
 import logo from '../../assets/landing/logo.jpg';
+import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
+import type { Categoria } from '../../types/database';
 
-export default function Navbar({ cartCount }: { cartCount: number }) {
+type Menu = 'categorias' | 'perfil' | null;
+
+export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }) {
+  const navigate = useNavigate();
+  const { user, abrirModal, cerrarSesion } = useAuth();
+  const { totalItems } = useCart();
+  const [menu, setMenu] = useState<Menu>(null);
+  const [busqueda, setBusqueda] = useState('');
+  const contenedor = useRef<HTMLElement>(null);
+
+  // Cierra los dropdowns al hacer clic fuera o presionar Escape.
+  useEffect(() => {
+    const fuera = (e: MouseEvent) => {
+      if (!contenedor.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(null);
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', fuera);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+
+  const alternar = (m: Exclude<Menu, null>) => setMenu((actual) => (actual === m ? null : m));
+
+  const buscar: SubmitEventHandler<HTMLFormElement> = (e) => {
+    e.preventDefault();
+    const q = busqueda.trim();
+    if (q) navigate(`/buscar?q=${encodeURIComponent(q)}`);
+  };
+
   return (
-    <header className="sticky top-0 z-10 flex h-20 items-center gap-8 border-b border-slate-200 bg-white/90 px-8 backdrop-blur">
-      <div className="flex items-center gap-6">
-        <a href="/" className="flex items-center gap-3">
+    <header
+      ref={contenedor}
+      className="sticky top-0 z-10 flex h-20 items-center gap-8 border-b border-slate-200 bg-white/90 px-8 backdrop-blur"
+    >
+      <div className="relative flex items-center gap-6">
+        <Link to="/" className="flex items-center gap-3">
           <img src={logo} alt="" className="size-8 shrink-0 object-cover" />
           <span className="font-display text-xl leading-[1.2] font-bold tracking-[-0.5px] text-slate-900">
             Silex<span className="text-brand-dark">Tech</span>
           </span>
-        </a>
+        </Link>
 
         <button
           type="button"
+          aria-expanded={menu === 'categorias'}
+          onClick={() => alternar('categorias')}
           className="flex cursor-pointer items-center gap-2 rounded-md bg-slate-900 px-4 py-2 shadow-sm"
         >
           <Icon name="grid_view" className="text-base! text-white" />
           <span className="text-sm font-semibold tracking-[0.35px] text-white">Categorías</span>
-          <Icon name="expand_less" className="text-base! text-slate-300" />
+          <Icon name={menu === 'categorias' ? 'expand_less' : 'expand_more'} className="text-base! text-slate-300" />
         </button>
+
+        {menu === 'categorias' && (
+          <div className="absolute top-full left-0 mt-2 grid w-180 grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+            {categorias.length === 0 && <p className="col-span-3 text-sm text-slate-400">Sin categorías disponibles</p>}
+            {categorias.map((c) => (
+              <Link
+                key={c.id_categoria}
+                to={`/buscar?categoria=${c.id_categoria}`}
+                onClick={() => setMenu(null)}
+                className="rounded-md px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100"
+              >
+                {c.nombre}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
-      <label className="flex flex-1 items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2">
+      <form onSubmit={buscar} className="flex flex-1 items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2">
         <Icon name="search" className="text-xl! text-slate-400" />
         <input
           type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
           placeholder="Buscar tarjetas gráficas, procesadores, monitores, SSDs..."
           className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
         />
-      </label>
+      </form>
 
-      <div className="flex items-center gap-5">
-        <button type="button" aria-label="Carrito" className="relative size-6 cursor-pointer">
+      <div className="relative flex items-center gap-5">
+        <Link to="/carrito" aria-label="Carrito" className="relative size-6">
           <Icon name="shopping_cart" className="absolute top-0 left-0 text-slate-700" />
           <span className="absolute -top-1 left-3.5 flex size-4 items-center justify-center rounded-full bg-slate-900 text-[10px] leading-[1.2] font-bold text-white">
-            {cartCount}
+            {totalItems}
           </span>
-        </button>
+        </Link>
 
         <div className="h-6 w-px shrink-0 bg-slate-200" />
 
-        <button
-          type="button"
-          className="flex cursor-pointer items-center gap-2 rounded-md bg-brand px-4 py-2 shadow-sm hover:brightness-110"
-        >
-          <Icon name="login" className="text-[18px]! text-white" />
-          <span className="text-sm font-semibold text-white">Iniciar sesión</span>
-        </button>
+        {user ? (
+          <>
+            <button
+              type="button"
+              aria-expanded={menu === 'perfil'}
+              onClick={() => alternar('perfil')}
+              className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900"
+            >
+              {user.nombre} {user.apellido}
+              <Icon name="expand_more" className="text-base! text-slate-500" />
+            </button>
+
+            {menu === 'perfil' && (
+              <div className="absolute top-full right-0 mt-2 flex w-52 flex-col rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                <Link
+                  to="/perfil"
+                  onClick={() => setMenu(null)}
+                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
+                >
+                  <Icon name="person" className="text-[18px]!" /> Mi perfil
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    cerrarSesion();
+                    setMenu(null);
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
+                >
+                  <Icon name="logout" className="text-[18px]!" /> Cerrar sesión
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => abrirModal('login')}
+            className="flex cursor-pointer items-center gap-2 rounded-md bg-brand px-4 py-2 shadow-sm hover:brightness-110"
+          >
+            <Icon name="login" className="text-[18px]! text-white" />
+            <span className="text-sm font-semibold text-white">Iniciar sesión</span>
+          </button>
+        )}
       </div>
     </header>
   );
 }
-
-
-
