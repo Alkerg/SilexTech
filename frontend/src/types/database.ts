@@ -1,10 +1,17 @@
 // Tipos alineados con el esquema de Supabase (schema public).
 // Nota: las columnas NUMERIC (precios, montos) pueden llegar como string desde node-postgres.
 
+export interface Subcategoria {
+  id_subcategoria: number;
+  nombre: string;
+}
+
 export interface Categoria {
   id_categoria: number;
   nombre: string;
   descripcion: string | null;
+  icono?: string | null;
+  subcategorias?: Subcategoria[];
 }
 
 export interface Producto {
@@ -82,4 +89,17 @@ export interface Pago {
   monto: number;
   estado_transaccion: string;
   fecha_pago: string | null;
+}
+
+export interface Subcategoria {
+      id_subcategoria: number;
+      nombre: string;
+    }
+
+    export interface Categoria {
+      id_categoria: number;
+      nombre: string;
+      descripcion: string | null;
+      icono?: string | null;
+      subcategorias?: Subcategoria[];
 }

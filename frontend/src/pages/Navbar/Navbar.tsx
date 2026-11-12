@@ -16,7 +16,7 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
   const [busqueda, setBusqueda] = useState('');
   const contenedor = useRef<HTMLElement>(null);
 
-  // Cierra los dropdowns al hacer clic fuera o presionar Escape.
+
   useEffect(() => {
     const fuera = (e: MouseEvent) => {
       if (!contenedor.current?.contains(e.target as Node)) setMenu(null);
@@ -63,17 +63,40 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
         </button>
 
         {menu === 'categorias' && (
-          <div className="absolute top-full left-0 mt-2 grid w-180 grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-            {categorias.length === 0 && <p className="col-span-3 text-sm text-slate-400">Sin categorías disponibles</p>}
+          <div className="absolute top-full left-0 mt-2 grid w-180 grid-cols-3 gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
+            {categorias.length === 0 && (
+              <p className="col-span-3 text-center text-sm text-slate-400 py-4">Sin categorías disponibles</p>
+            )}
             {categorias.map((c) => (
-              <Link
-                key={c.id_categoria}
-                to={`/buscar?categoria=${c.id_categoria}`}
-                onClick={() => setMenu(null)}
-                className="rounded-md px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100"
-              >
-                {c.nombre}
-              </Link>
+              <div key={c.id_categoria} className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                  <Icon name={c.icono || 'grid_view'} className="text-lg! text-brand-dark" />
+                  <Link
+                    to={`/buscar?categoria=${c.id_categoria}`}
+                    onClick={() => setMenu(null)}
+                    className="text-sm font-bold text-slate-900 transition-colors hover:text-brand"
+                  >
+                    {c.nombre}
+                  </Link>
+                </div>
+
+                <div className="flex flex-col gap-1.5 pt-1">
+                  {c.subcategorias && c.subcategorias.length > 0 ? (
+                    c.subcategorias.map((s) => (
+                      <Link
+                        key={s.id_subcategoria}
+                        to={`/buscar?subcategoria=${s.id_subcategoria}&q=${encodeURIComponent(s.nombre)}`}
+                        onClick={() => setMenu(null)}
+                        className="text-xs font-medium text-slate-600 transition-colors hover:text-brand"
+                      >
+                        {s.nombre}
+                      </Link>
+                    ))
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">Sin subcategorías</span>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
         )}
