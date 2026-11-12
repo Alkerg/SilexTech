@@ -31,7 +31,8 @@ app.get('/health', async (req, res) => {
 
 app.use('/api', routes);
 
-app.use((error, req, res, next) => {
+// eslint-disable-next-line no-unused-vars
+app.use((error, req, res, _next) => {
   console.error(error);
   res.status(500).json({ error: 'Error interno del servidor' });
 });

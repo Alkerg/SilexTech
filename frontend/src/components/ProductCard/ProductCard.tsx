@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 interface ProductCardProps {
@@ -24,13 +25,29 @@ export default function ProductCard({
   imageUrl,
   onAdd,
 }: ProductCardProps) {
+  const [agregado, setAgregado] = useState(false);
   const hasDiscount = originalPrice !== undefined;
+
+  const handleAdd = () => {
+    onAdd?.();
+    setAgregado(true);
+    setTimeout(() => setAgregado(false), 1200);
+  };
 
   return (
     <article className="flex h-90.25 w-71.5 flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex h-48 w-full items-center justify-center rounded-md bg-slate-50 p-4">
-        {imageUrl && (
-          <img src={imageUrl} alt={name} className="h-29.25 w-53.5 object-cover" />
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={name}
+            className="h-29.25 w-53.5 object-cover"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src = 'https://placehold.co/400x300/png?text=Sin+Imagen';
+            }}
+          />
+        ) : (
+          <span className="material-symbols-outlined text-4xl text-slate-300">image</span>
         )}
       </div>
 
@@ -58,13 +75,15 @@ export default function ProductCard({
 
           <button
             type="button"
-            onClick={onAdd}
-            className="flex cursor-pointer items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:brightness-110"
+            onClick={handleAdd}
+            className={`flex cursor-pointer items-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:brightness-110 ${
+              agregado ? 'bg-emerald-600' : 'bg-brand'
+            }`}
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              shopping_bag
+              {agregado ? 'check' : 'shopping_bag'}
             </span>
-            Añadir
+            {agregado ? '¡Añadido!' : 'Añadir'}
           </button>
         </div>
       </div>

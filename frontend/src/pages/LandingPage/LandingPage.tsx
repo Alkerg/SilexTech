@@ -1,48 +1,121 @@
+import { useCallback, useEffect, useState } from 'react';
 import ProductCard from '../../components/ProductCard/ProductCard';
 import Footer from '../Footer/Footer';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
 import Navbar from '../Navbar/Navbar';
 import { useCart } from '../../context/CartContext';
-import { categoriasMock, productosDestacados, productosEnOferta } from '../../data/landingMock';
+import { categoriasMock } from '../../data/landingMock';
+import { getCategorias, getProductos } from '../../services/api';
+import type { Categoria, ProductoConCategoria } from '../../types/database';
 
-// TODO: reemplazar los datos locales por getProductos()/getCategorias() cuando se sincronice con el backend.
 export default function LandingPage() {
   const { agregar } = useCart();
+  const [productos, setProductos] = useState<ProductoConCategoria[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [cargando, setCargando] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargarDatos = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const [prodsData, catsData] = await Promise.all([
+        getProductos(),
+        getCategorias().catch((err) => {
+          console.warn('Error al cargar categorías desde la API:', err);
+          return [] as Categoria[];
+        }),
+      ]);
+      setProductos(prodsData);
+      setCategorias(catsData);
+    } catch (err) {
+      console.error('Error al cargar productos desde la API:', err);
+      setError('No se pudieron cargar los productos desde la base de datos.');
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarDatos();
+  }, [cargarDatos]);
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <Navbar categorias={categoriasMock} />
+      <Navbar categorias={categorias.length > 0 ? categorias : categoriasMock} />
 
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-8 pt-8 pb-20">
-        <OffersCarousel productos={productosEnOferta} />
+        {cargando ? (
+          <div className="h-115 w-full animate-pulse rounded-2xl bg-slate-200" />
+        ) : (
+          <OffersCarousel productos={productos} />
+        )}
 
         <section className="flex w-full flex-col items-start gap-8">
           <div className="flex w-full items-center justify-between border-b border-slate-200 pb-4">
             <div className="flex flex-col items-start gap-1">
-              <h2 className="text-2xl leading-8 font-bold tracking-[-0.6px] text-slate-900">Artículos Destacados</h2>
+              <h2 className="text-2xl leading-8 font-bold tracking-[-0.6px] text-slate-900">
+                Artículos Destacados
+              </h2>
               <p className="text-xs text-slate-600">
                 Selección de hardware de precisión en oferta y entrega inmediata
               </p>
             </div>
           </div>
 
-          <div className="flex w-full flex-wrap items-stretch gap-6">
-            {productosDestacados.map((p) => {
-              const enOferta = !!p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio;
-              return (
-                <ProductCard
-                  key={p.id}
-                  id={p.id}
-                  category={p.categoria_nombre ?? 'Sin categoría'}
-                  name={p.titulo}
-                  price={enOferta ? p.precio_oferta! : p.precio}
-                  originalPrice={enOferta ? p.precio : undefined}
-                  imageUrl={p.imagen_url ?? undefined}
-                  onAdd={() => agregar(p.id)}
-                />
-              );
-            })}
-          </div>
+          {cargando ? (
+            <div className="flex w-full flex-wrap items-stretch gap-6">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="flex h-90.25 w-71.5 animate-pulse flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
+                >
+                  <div className="h-48 w-full rounded-md bg-slate-100" />
+                  <div className="flex flex-col gap-2">
+                    <div className="h-3 w-20 rounded bg-slate-100" />
+                    <div className="h-4 w-3/4 rounded bg-slate-100" />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="h-6 w-24 rounded bg-slate-100" />
+                    <div className="h-9 w-24 rounded-md bg-slate-100" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-8 text-center text-rose-700">
+              <p className="font-medium">{error}</p>
+              <button
+                type="button"
+                onClick={cargarDatos}
+                className="cursor-pointer rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-700"
+              >
+                Reintentar conexión
+              </button>
+            </div>
+          ) : productos.length === 0 ? (
+            <div className="flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 p-12 text-center text-slate-500">
+              <p className="text-base font-medium">No se encontraron productos disponibles en la base de datos.</p>
+            </div>
+          ) : (
+            <div className="flex w-full flex-wrap items-stretch gap-6">
+              {productos.map((p) => {
+                const enOferta = !!p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio;
+                return (
+                  <ProductCard
+                    key={p.id}
+                    id={p.id}
+                    category={p.categoria_nombre ?? 'Sin categoría'}
+                    name={p.titulo}
+                    price={enOferta ? p.precio_oferta! : p.precio}
+                    originalPrice={enOferta ? p.precio : undefined}
+                    imageUrl={p.imagen_url ?? undefined}
+                    onAdd={() => agregar(p.id)}
+                  />
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 

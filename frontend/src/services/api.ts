@@ -5,15 +5,21 @@ const aNumero = (valor: unknown): number => Number(valor);
 
 export const getCategorias = async (): Promise<Categoria[]> => {
   const { data } = await apiClient.get<Categoria[]>('/categorias');
-  return data;
+  return data.map((c) => ({
+    ...c,
+    id_categoria: aNumero(c.id_categoria),
+  }));
 };
 
 export const getProductos = async (): Promise<ProductoConCategoria[]> => {
   const { data } = await apiClient.get<ProductoConCategoria[]>('/productos');
   return data.map((p) => ({
     ...p,
+    id: aNumero(p.id),
+    id_categoria: p.id_categoria === null || p.id_categoria === undefined ? null : aNumero(p.id_categoria),
     precio: aNumero(p.precio),
-    precio_oferta: p.precio_oferta === null ? null : aNumero(p.precio_oferta),
+    en_oferta: Boolean(p.en_oferta),
+    precio_oferta: p.precio_oferta === null || p.precio_oferta === undefined ? null : aNumero(p.precio_oferta),
   }));
 };
 
