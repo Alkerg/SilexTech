@@ -8,6 +8,12 @@ export const getCategorias = async (): Promise<Categoria[]> => {
   return data.map((c) => ({
     ...c,
     id_categoria: aNumero(c.id_categoria),
+    subcategorias: Array.isArray(c.subcategorias)
+      ? c.subcategorias.map((s) => ({
+          ...s,
+          id_subcategoria: aNumero(s.id_subcategoria),
+        }))
+      : [],
   }));
 };
 

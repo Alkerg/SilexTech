@@ -48,12 +48,72 @@ export const productosEnOferta: ProductoConCategoria[] = [
   },
 ];
 
-// Nombres tomados de los grupos del dropdown de Penpot.
+// Nombres, iconos y subcategorías tomados directamente de Penpot.
 export const categoriasMock: Categoria[] = [
-  'Tarjetas Gráficas',
-  'Procesadores / CPUs',
-  'Portátiles & Gaming',
-  'Monitores & Pantallas',
-  'Almacenamiento & RAM',
-  'Periféricos & Audio',
-].map((nombre, i) => ({ id_categoria: i + 1, nombre, descripcion: null }));
+  {
+    id_categoria: 1,
+    nombre: 'Tarjetas Gráficas',
+    descripcion: null,
+    icono: 'memory',
+    subcategorias: [
+      { id_subcategoria: 1, nombre: 'RTX 40 Series' },
+      { id_subcategoria: 2, nombre: 'Radeon RX 7000' },
+      { id_subcategoria: 3, nombre: 'Workstation & AI GPUs' },
+    ],
+  },
+  {
+    id_categoria: 2,
+    nombre: 'Procesadores / CPUs',
+    descripcion: null,
+    icono: 'developer_board',
+    subcategorias: [
+      { id_subcategoria: 4, nombre: 'Intel Core 14th Gen' },
+      { id_subcategoria: 5, nombre: 'AMD Ryzen 7000 / 9000' },
+      { id_subcategoria: 6, nombre: 'Coolers & Líquida' },
+    ],
+  },
+  {
+    id_categoria: 3,
+    nombre: 'Portátiles & Gaming',
+    descripcion: null,
+    icono: 'laptop_chromebook',
+    subcategorias: [
+      { id_subcategoria: 7, nombre: 'Laptops Gaming' },
+      { id_subcategoria: 8, nombre: 'Ultrabooks de Trabajo' },
+      { id_subcategoria: 9, nombre: 'Accesorios para Portátil' },
+    ],
+  },
+  {
+    id_categoria: 4,
+    nombre: 'Monitores & Pantallas',
+    descripcion: null,
+    icono: 'desktop_windows',
+    subcategorias: [
+      { id_subcategoria: 10, nombre: 'OLED & Curvos' },
+      { id_subcategoria: 11, nombre: '240Hz+ eSports' },
+      { id_subcategoria: 12, nombre: '4K Profesionales' },
+    ],
+  },
+  {
+    id_categoria: 5,
+    nombre: 'ALMACENAMIENTO & RAM',
+    descripcion: null,
+    icono: 'hard_drive',
+    subcategorias: [
+      { id_subcategoria: 13, nombre: 'SSD NVMe PCIe 4.0 / 5.0' },
+      { id_subcategoria: 14, nombre: 'Memoria DDR5' },
+      { id_subcategoria: 15, nombre: 'Discos Externos' },
+    ],
+  },
+  {
+    id_categoria: 6,
+    nombre: 'Periféricos & Audio',
+    descripcion: null,
+    icono: 'headphones',
+    subcategorias: [
+      { id_subcategoria: 16, nombre: 'Teclados Mecánicos Custom' },
+      { id_subcategoria: 17, nombre: 'Ratones Ultraligeros' },
+      { id_subcategoria: 18, nombre: 'Auriculares Hi-Fi' },
+    ],
+  },
+];
