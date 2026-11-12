@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../../shared/Icon/Icon';
 import logo from '../../assets/landing/logo.jpg';
+import avatar from '../../assets/landing/avatar.jpg';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import type { Categoria } from '../../types/database';
@@ -21,12 +22,9 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
     const fuera = (e: MouseEvent) => {
       if (!contenedor.current?.contains(e.target as Node)) setMenu(null);
     };
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(null);
     document.addEventListener('mousedown', fuera);
-    document.addEventListener('keydown', escape);
     return () => {
       document.removeEventListener('mousedown', fuera);
-      document.removeEventListener('keydown', escape);
     };
   }, []);
 
@@ -131,6 +129,11 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
               onClick={() => alternar('perfil')}
               className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900"
             >
+              <img
+                src={avatar}
+                alt=""
+                className="size-8 shrink-0 rounded-full border border-slate-200 object-cover"
+              />
               {user.nombre} {user.apellido}
               <Icon name="expand_more" className="text-base! text-slate-500" />
             </button>
