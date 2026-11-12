@@ -29,8 +29,17 @@ export default function ProductCard({
   return (
     <article className="flex h-90.25 w-71.5 flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex h-48 w-full items-center justify-center rounded-md bg-slate-50 p-4">
-        {imageUrl && (
-          <img src={imageUrl} alt={name} className="h-29.25 w-53.5 object-cover" />
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={name}
+            className="h-29.25 w-53.5 object-cover"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src = 'https://placehold.co/400x300/png?text=Sin+Imagen';
+            }}
+          />
+        ) : (
+          <span className="material-symbols-outlined text-4xl text-slate-300">image</span>
         )}
       </div>
 
