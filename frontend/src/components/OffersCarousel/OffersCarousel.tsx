@@ -58,6 +58,10 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
   const anterior = () => setIndice((actual - 1 + total) % total);
   const siguiente = () => setIndice((actual + 1) % total);
 
+  const ahorro = oferta.precioOriginal - oferta.precio;
+  const porcentaje =
+    oferta.precioOriginal > 0 ? Math.round((ahorro / oferta.precioOriginal) * 100) : 0;
+
   return (
     <section className="relative h-115 w-full overflow-hidden rounded-2xl bg-slate-950">
       <img
@@ -82,10 +86,12 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
               <span className="text-brand-light">{oferta.tituloDestacado}</span>
             </Link>
           </h1>
-          <p className="w-full text-base leading-relaxed text-slate-300">{oferta.descripcion}</p>
+          <div className="w-full max-h-24 overflow-y-auto pr-3 text-base leading-relaxed text-slate-300 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-white/40">
+            <p>{oferta.descripcion}</p>
+          </div>
         </div>
 
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <span className="text-3xl font-bold text-white">
             {priceFormatter.format(oferta.precio)}
           </span>
@@ -93,7 +99,7 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
             {priceFormatter.format(oferta.precioOriginal)}
           </span>
           <span className="rounded-xs border border-rose-500/30 bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-300">
-            Ahorra {priceFormatter.format(oferta.precioOriginal - oferta.precio)}
+            {porcentaje > 0 && `-${porcentaje}% `}Ahorra {priceFormatter.format(ahorro)}
           </span>
         </div>
       </div>
