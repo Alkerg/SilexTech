@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import LandingPage from './pages/LandingPage/LandingPage';
+import ProfilePage from './pages/Profile/ProfilePage';
 import PlaceholderPage from './pages/Placeholder/PlaceholderPage';
 
 export const router = createBrowserRouter([
@@ -7,7 +8,7 @@ export const router = createBrowserRouter([
   { path: '/buscar', element: <PlaceholderPage title="Búsqueda" /> },
   { path: '/producto/:id', element: <PlaceholderPage title="Detalle de producto" /> },
   { path: '/carrito', element: <PlaceholderPage title="Carrito" /> },
-  { path: '/perfil', element: <PlaceholderPage title="Perfil" /> },
+  { path: '/perfil', element: <ProfilePage /> },
   { path: '/inventario', element: <PlaceholderPage title="Inventario" /> },
   { path: '/inventario/nuevo', element: <PlaceholderPage title="Nuevo producto" /> },
   { path: '/inventario/:id/editar', element: <PlaceholderPage title="Editar producto" /> },
