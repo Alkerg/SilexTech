@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 interface ProductCardProps {
@@ -24,7 +25,14 @@ export default function ProductCard({
   imageUrl,
   onAdd,
 }: ProductCardProps) {
+  const [agregado, setAgregado] = useState(false);
   const hasDiscount = originalPrice !== undefined;
+
+  const handleAdd = () => {
+    onAdd?.();
+    setAgregado(true);
+    setTimeout(() => setAgregado(false), 1200);
+  };
 
   return (
     <article className="flex h-90.25 w-71.5 flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -67,13 +75,15 @@ export default function ProductCard({
 
           <button
             type="button"
-            onClick={onAdd}
-            className="flex cursor-pointer items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:brightness-110"
+            onClick={handleAdd}
+            className={`flex cursor-pointer items-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:brightness-110 ${
+              agregado ? 'bg-emerald-600' : 'bg-brand'
+            }`}
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              shopping_bag
+              {agregado ? 'check' : 'shopping_bag'}
             </span>
-            Añadir
+            {agregado ? '¡Añadido!' : 'Añadir'}
           </button>
         </div>
       </div>

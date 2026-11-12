@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-:root {
+@theme {
   /* Tipografías extraídas de Penpot */
   --font-sans: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Hanken Grotesk', 'Manrope', system-ui, sans-serif;
