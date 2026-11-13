@@ -1,6 +1,8 @@
-import DirectionCard from "../../components/DirectionCard/DirectionCard";
+import { useState } from "react";
+import DirectionCard from "../../components/Directions/DirectionCard";
+import NewDirectionModal from "../../components/Directions/NewDirectionModal";
 import Icon from "../../shared/Icon/Icon";
-import { tarjeta, tituloSeccion } from "./ProfilePage";
+import { tituloSeccion } from "./ProfilePage";
 
 export interface Direction {
   nombre: string;
@@ -31,6 +33,8 @@ const directions: Direction[] = [
 ];
 
 export default function DirectionsTab() {
+  const [modalAbierto, setModalAbierto] = useState(false);
+
   return (
     <section className="flex flex-col items-stretch gap-4">
       <div className="flex items-center justify-between">
@@ -38,6 +42,7 @@ export default function DirectionsTab() {
         <button
           type="button"
           className="flex cursor-pointer items-center gap-1 rounded-md bg-brand px-4 py-2 shadow-sm hover:brightness-110"
+          onClick={() => setModalAbierto(true)}
         >
           <Icon name="add" className="text-sm! text-white" />
           <span className="text-xs leading-[1.33] font-bold text-white">Nueva Dirección</span>
@@ -49,6 +54,8 @@ export default function DirectionsTab() {
           <DirectionCard direccion={direction}/>
         ))}
       </div>
+
+      {modalAbierto && <NewDirectionModal onClose={() => setModalAbierto(false)} />}
     </section>
   );
 }
