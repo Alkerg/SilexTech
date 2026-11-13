@@ -1,0 +1,9 @@
+-- Up Migration
+ALTER TABLE productos
+ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS precio_oferta NUMERIC(10, 2);
+
+-- Down Migration
+ALTER TABLE productos
+DROP COLUMN IF EXISTS stock,
+DROP COLUMN IF EXISTS precio_oferta;
