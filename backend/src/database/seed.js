@@ -9,7 +9,7 @@ const pool = new Pool({
 
 async function seed() {
   try {
-    console.log('Insertando datos');
+    console.log('Sincronizando datos iniciales...');
 
 
     const categorias = [
@@ -30,7 +30,7 @@ async function seed() {
       );
     }
 
-
+    // 2. Marcas
     const marcas = ['NVIDIA', 'ASUS', 'AMD', 'Corsair', 'Logitech'];
 
     for (const nombre of marcas) {
@@ -42,22 +42,73 @@ async function seed() {
       );
     }
 
+    // 3. Productos 
+    const productos = [
+      {
+        titulo: 'Placa de video Nvidia GeForce RTX 4090',
+        descripcion: 'Este componente electrónico procesa los gráficos de alta gama',
+        precio: 19899.00,
+        imagen_url: 'https://http2.mlstatic.com/D_NQ_NP_2X_placeholder1.webp',
+        en_oferta: false,
+        precio_oferta: null,
+        id_categoria: 1,
+        id_subcategoria: 19,
+        marca_id: 1,
+        stock: 0
+      },
+      {
+        titulo: 'Laptop Asus Tuf Gaming A16 R7 16gb 512gb',
+        descripcion: 'La Laptop Asus Tuf Gaming A16 R7 es ideal para gaming y productividad',
+        precio: 4913.00,
+        imagen_url: 'https://http2.mlstatic.com/D_NQ_NP_2X_placeholder2.webp',
+        en_oferta: false,
+        precio_oferta: null,
+        id_categoria: 3,
+        id_subcategoria: 25,
+        marca_id: 2,
+        stock: 10
+      },
+      {
+        titulo: 'Monitor Asus Rog Strix XG27ACMES 27',
+        descripcion: 'MONITOR ASUS ROG STRIX XG27ACMES 27 pulgadas',
+        precio: 1105.00,
+        imagen_url: 'https://http2.mlstatic.com/D_NQ_NP_2X_placeholder3.webp',
+        en_oferta: true,
+        precio_oferta: 900.00,
+        id_categoria: 4,
+        id_subcategoria: 29,
+        marca_id: 2,
+        stock: 10
+      }
+    ];
+
+    for (const p of productos) {
+      await pool.query(
+        `INSERT INTO productos (
+           titulo, descripcion, precio, imagen_url, en_oferta,
+           precio_oferta, id_categoria, id_subcategoria, marca_id, stock
+         )
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+         WHERE NOT EXISTS (SELECT 1 FROM productos WHERE titulo ILIKE $1 || '%');`,
+        [
+          p.titulo, p.descripcion, p.precio, p.imagen_url, p.en_oferta,
+          p.precio_oferta, p.id_categoria, p.id_subcategoria, p.marca_id, p.stock
+        ]
+      );
+    }
+
 
     await pool.query(`
-      UPDATE productos SET marca_id = (SELECT id_marca FROM marcas WHERE nombre = 'NVIDIA')
-      WHERE titulo ILIKE '%Nvidia%' AND marca_id IS NULL;
+      INSERT INTO producto_imagenes (producto_id, url, orden)
+      SELECT id, imagen_url, 1
+      FROM productos
+      WHERE imagen_url IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM producto_imagenes WHERE producto_id = productos.id AND orden = 1
+        );
     `);
 
-    await pool.query(`
-      UPDATE productos SET marca_id = (SELECT id_marca FROM marcas WHERE nombre = 'ASUS')
-      WHERE titulo ILIKE '%Asus%' AND marca_id IS NULL;
-    `);
-
-    await pool.query(`
-      UPDATE productos SET stock = 10 WHERE stock = 0;
-    `);
-
-    console.log('Seed completado con éxito.');
+    console.log('Seed sincronizado con éxito.');
   } catch (error) {
     console.error('Error ejecutando el seed:', error);
   } finally {
