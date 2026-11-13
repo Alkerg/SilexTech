@@ -47,7 +47,7 @@ Usando React, Typescript y TailwindCSS para el frontend y Node.js, Express y Pos
     cd frontend
     pnpm install
     pnpm dev
-    ```
+    
    La aplicación web abrirá en: `http://localhost:5173` (o el puerto indicado por Vite).
 
    
