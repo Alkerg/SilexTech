@@ -37,7 +37,7 @@ Usando React, Typescript y TailwindCSS para el frontend y Node.js, Express y Pos
 
     cd backend
     pnpm install
-    pnpm run dev
+    pnpm dev
   
    La API se ejecutará en: `http://localhost:3000`
    Puedes comprobar el estado del servidor en: `http://localhost:3000/health`
@@ -46,7 +46,7 @@ Usando React, Typescript y TailwindCSS para el frontend y Node.js, Express y Pos
 
     cd frontend
     pnpm install
-    pnpm run dev
+    pnpm dev
     ```
    La aplicación web abrirá en: `http://localhost:5173` (o el puerto indicado por Vite).
 
