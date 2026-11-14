@@ -1,13 +1,9 @@
 import cors from 'cors';
-import dotenv from 'dotenv';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import environment from './src/config/env.js';
 import db from './src/config/db.js';
 import routes from './src/routes/index.js';
-
-dotenv.config();
 
 const app = express();
 
@@ -37,6 +33,4 @@ app.use((error, req, res, _next) => {
   res.status(500).json({ error: 'Error interno del servidor' });
 });
 
-app.listen(environment.PORT, () => {
-  console.log(`Backend corriendo en http://localhost:${environment.PORT}`);
-});
+export default app;
