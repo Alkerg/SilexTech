@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Icon from '../../shared/Icon/Icon';
-import Navbar from '../Navbar/Navbar';
-import Footer from '../Footer/Footer';
+import Navbar from '../../shared/Navbar/Navbar';
+import Footer from '../../shared/Footer/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { categoriasMock } from '../../data/landingMock';
 import avatar from '../../assets/landing/avatar.jpg';

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import ProductCard from '../../components/ProductCard/ProductCard';
-import Footer from '../Footer/Footer';
+import Footer from '../../shared/Footer/Footer';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
-import Navbar from '../Navbar/Navbar';
+import Navbar from '../../shared/Navbar/Navbar';
 import { useCart } from '../../context/CartContext';
 import { categoriasMock } from '../../data/landingMock';
 import { getCategorias, getProductos } from '../../services/api';

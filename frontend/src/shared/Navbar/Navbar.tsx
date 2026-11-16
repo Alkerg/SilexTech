@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Icon from '../../shared/Icon/Icon';
+import Icon from '../Icon/Icon';
 import logo from '../../assets/landing/logo.jpg';
 import avatar from '../../assets/landing/avatar.jpg';
 import { useAuth } from '../../context/AuthContext';
