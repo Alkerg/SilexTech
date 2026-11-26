@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Usuario } from '../types/database';
 import * as api from '../services/api';
 
@@ -11,6 +11,8 @@ interface AuthContextValue {
   cerrarModal: () => void;
   iniciarSesion: (email: string, password: string) => Promise<void>;
   registrarse: (data: api.RegistroData) => Promise<void>;
+  iniciarSesionGoogle: (credential: string) => Promise<void>;
+  actualizarUsuario: (data: api.ActualizarPerfilData) => Promise<void>;
   cerrarSesion: () => void;
 }
 
@@ -59,11 +61,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const guardar = (sesion: api.SesionResponse) => {
+  const guardar = useCallback((sesion: api.SesionResponse) => {
     localStorage.setItem(CLAVE, JSON.stringify(sesion));
     setUser(sesion.user);
     setModal(null);
-  };
+  }, []);
+
+  const iniciarSesionGoogle = useCallback(
+    async (credential: string) => guardar(await api.loginConGoogle(credential)),
+    [guardar]
+  );
+
+  const actualizarUsuario = useCallback(
+    async (data: api.ActualizarPerfilData) => guardar(await api.actualizarPerfil(data)),
+    [guardar]
+  );
 
   const value: AuthContextValue = {
     user,
@@ -72,6 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     cerrarModal: () => setModal(null),
     iniciarSesion: async (email, password) => guardar(await api.login(email, password)),
     registrarse: async (data) => guardar(await api.registrar(data)),
+    iniciarSesionGoogle,
+    actualizarUsuario,
     cerrarSesion: () => {
       localStorage.removeItem(CLAVE);
       setUser(null);

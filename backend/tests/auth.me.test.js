@@ -87,4 +87,64 @@ describe('GET /api/auth/me', () => {
     assert.equal(res.status, 404);
     mock.restoreAll();
   });
+
+  it('PUT /api/auth/me actualiza perfil en BD y responde 409 si el email pertenece a otro usuario', async () => {
+    const token = signToken({ id_usuario: 21, email: 'lucia@silex.com', rol: 'cliente' });
+
+    mock.method(db, 'query', async (sql, params) => {
+      if (sql.includes('SELECT 1 FROM usuarios')) {
+        return { rowCount: 0, rows: [] };
+      }
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id_usuario: '21',
+            nombre: params[0],
+            apellido: params[1],
+            email: params[2],
+            telefono: params[3],
+            rol: 'cliente',
+            fecha_registro: '2026-11-26T00:00:00.000Z',
+          },
+        ],
+      };
+    });
+
+    const resOk = await fetch(baseUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        nombre: 'Lucía María',
+        apellido: 'Gómez',
+        email: 'lucia.nueva@silex.com',
+        telefono: '911222333',
+      }),
+    });
+
+    assert.equal(resOk.status, 200);
+    const bodyOk = await resOk.json();
+    assert.equal(bodyOk.user.nombre, 'Lucía María');
+    assert.equal(bodyOk.user.email, 'lucia.nueva@silex.com');
+    assert.equal(typeof bodyOk.token, 'string');
+    mock.restoreAll();
+
+    mock.method(db, 'query', async () => ({ rowCount: 1, rows: [{ '?column?': 1 }] }));
+    const res409 = await fetch(baseUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        nombre: 'Lucía',
+        email: 'ocupado@silex.com',
+      }),
+    });
+    assert.equal(res409.status, 409);
+    mock.restoreAll();
+  });
 });

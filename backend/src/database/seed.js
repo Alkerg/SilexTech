@@ -1,13 +1,46 @@
 import 'dotenv/config';
+import { pathToFileURL } from 'node:url';
+import bcrypt from 'bcrypt';
 import pg from 'pg';
 
 const { Pool } = pg;
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+
+export const DEMO_USER = {
+  nombre: 'Alex',
+  apellido: 'Vance',
+  email: (process.env.DEMO_USER_EMAIL || 'demo@silextech.com').trim().toLowerCase(),
+  password: process.env.DEMO_USER_PASSWORD || 'demo1234',
+  telefono: '+51 999 888 777',
+  rol: 'cliente',
+};
+
+export async function seedDemoUser(dbClient) {
+  const passwordHash = await bcrypt.hash(DEMO_USER.password, 10);
+  await dbClient.query(
+    `INSERT INTO usuarios (nombre, apellido, email, password_hash, telefono, rol)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (email) DO UPDATE SET
+       nombre = EXCLUDED.nombre,
+       apellido = EXCLUDED.apellido,
+       password_hash = EXCLUDED.password_hash,
+       telefono = EXCLUDED.telefono`,
+    [
+      DEMO_USER.nombre,
+      DEMO_USER.apellido,
+      DEMO_USER.email,
+      passwordHash,
+      DEMO_USER.telefono,
+      DEMO_USER.rol,
+    ]
+  );
+}
 
 async function seed() {
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+  });
+
   try {
     console.log('Sincronizando datos iniciales...');
 
@@ -108,12 +141,19 @@ async function seed() {
         );
     `);
 
+    // 4. Usuario demo
+    await seedDemoUser(pool);
+    console.log(`Usuario demo listo: ${DEMO_USER.email}`);
+
     console.log('Seed sincronizado con éxito.');
   } catch (error) {
     console.error('Error ejecutando el seed:', error);
+    process.exitCode = 1;
   } finally {
     await pool.end();
   }
 }
 
-seed();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  seed();
+}

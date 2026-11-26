@@ -107,6 +107,46 @@ export async function getMe(idUsuario) {
   return { user: mapUsuario(rows[0]) };
 }
 
+export async function updateMe(idUsuario, { nombre, apellido, email, telefono, password }) {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const duplicado = await db.query(
+    'SELECT 1 FROM usuarios WHERE LOWER(email) = $1 AND id_usuario <> $2 LIMIT 1',
+    [normalizedEmail, idUsuario]
+  );
+  if (duplicado.rowCount > 0) {
+    throw httpError(409, 'El correo electrónico ya está registrado por otro usuario');
+  }
+
+  const nuevoHash = password ? await hashPassword(password) : null;
+
+  let rows;
+  try {
+    ({ rows } = await db.query(
+      `UPDATE usuarios
+       SET nombre = $1,
+           apellido = $2,
+           email = $3,
+           telefono = $4,
+           password_hash = COALESCE($5, password_hash)
+       WHERE id_usuario = $6
+       RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
+      [nombre, apellido, normalizedEmail, telefono, nuevoHash, idUsuario]
+    ));
+  } catch (error) {
+    if (error.code === '23505') {
+      throw httpError(409, 'El correo electrónico ya está registrado por otro usuario');
+    }
+    throw error;
+  }
+
+  if (!rows[0]) {
+    throw httpError(404, 'Usuario no encontrado');
+  }
+
+  return crearSesion(rows[0]);
+}
+
 async function buscarUsuarioGoogle(googleId, normalizedEmail) {
   const { rows } = await db.query(
     `SELECT id_usuario, nombre, apellido, email, telefono, rol, fecha_registro, google_id
