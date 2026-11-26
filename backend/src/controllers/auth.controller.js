@@ -122,3 +122,20 @@ export async function me(req, res, next) {
     return next(error);
   }
 }
+
+export async function google(req, res, next) {
+  try {
+    const rawToken = req.body?.credential ?? req.body?.idToken ?? req.body?.token;
+    if (typeof rawToken !== 'string' || rawToken.trim().length === 0) {
+      return res.status(400).json({ error: 'El token de Google es obligatorio' });
+    }
+
+    const sesion = await authService.loginWithGoogle(rawToken.trim());
+    return res.status(200).json(sesion);
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    return next(error);
+  }
+}
