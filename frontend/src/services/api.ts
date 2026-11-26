@@ -43,6 +43,14 @@ export interface RegistroData {
   password: string;
 }
 
+export interface ActualizarPerfilData {
+  nombre: string;
+  apellido?: string;
+  email: string;
+  telefono?: string;
+  password?: string;
+}
+
 export const login = async (email: string, password: string): Promise<SesionResponse> => {
   const { data } = await apiClient.post<SesionResponse>('/auth/login', { email, password });
   return data;
@@ -53,7 +61,17 @@ export const registrar = async (regData: RegistroData): Promise<SesionResponse> 
   return data;
 };
 
+export const loginConGoogle = async (credential: string): Promise<SesionResponse> => {
+  const { data } = await apiClient.post<SesionResponse>('/auth/google', { credential });
+  return data;
+};
+
 export const getMe = async (): Promise<Usuario> => {
   const { data } = await apiClient.get<{ user: Usuario }>('/auth/me');
   return data.user;
+};
+
+export const actualizarPerfil = async (perfilData: ActualizarPerfilData): Promise<SesionResponse> => {
+  const { data } = await apiClient.put<SesionResponse>('/auth/me', perfilData);
+  return data;
 };

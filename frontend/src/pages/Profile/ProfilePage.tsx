@@ -27,10 +27,12 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('pedidos');
 
-  const nombre = user?.nombre ?? 'User';
-  const apellido = user?.apellido ?? '';
-  const email = user?.email ?? 'user@example.com';
-  const telefono = user?.telefono ?? '999999999';
+  if (!user) return null;
+
+  const nombre = user.nombre;
+  const apellido = user.apellido ?? '';
+  const email = user.email;
+  const telefono = user.telefono ?? '';
 
   return (
     <div className="min-h-screen bg-slate-50">

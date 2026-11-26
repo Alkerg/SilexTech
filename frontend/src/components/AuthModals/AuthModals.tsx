@@ -1,13 +1,93 @@
-import { useState, type SubmitEventHandler } from 'react';
+import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
 import Button from '../../shared/Button/Button';
 import Icon from '../../shared/Icon/Icon';
 import Input from '../../shared/Input/Input';
 import { useAuth } from '../../context/AuthContext';
 
+interface GoogleCredentialResponse {
+  credential?: string;
+}
+
+interface GoogleAccountsId {
+  initialize: (config: {
+    client_id: string;
+    callback: (response: GoogleCredentialResponse) => void;
+  }) => void;
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      theme?: 'outline' | 'filled_blue' | 'filled_black';
+      size?: 'large' | 'medium' | 'small';
+      text?: 'signin_with' | 'signup_with' | 'continue_with';
+      shape?: 'rectangular' | 'pill';
+      width?: number;
+    }
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: GoogleAccountsId;
+      };
+    };
+  }
+}
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
 export default function AuthModals() {
-  const { modal, cerrarModal, abrirModal, iniciarSesion, registrarse } = useAuth();
+  const { modal, cerrarModal, abrirModal, iniciarSesion, registrarse, iniciarSesionGoogle } = useAuth();
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!modal || !GOOGLE_CLIENT_ID || !googleBtnRef.current) return;
+    const container = googleBtnRef.current;
+
+    const renderizar = () => {
+      const gId = window.google?.accounts?.id;
+      if (!gId) return;
+      gId.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (res) => {
+          if (!res.credential) return;
+          setError('');
+          setCargando(true);
+          try {
+            await iniciarSesionGoogle(res.credential);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Error al iniciar sesión con Google');
+          } finally {
+            setCargando(false);
+          }
+        },
+      });
+      container.innerHTML = '';
+      gId.renderButton(container, {
+        theme: 'outline',
+        size: 'large',
+        text: modal === 'login' ? 'signin_with' : 'continue_with',
+        shape: 'rectangular',
+        width: Math.min(container.clientWidth || 376, 376),
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      renderizar();
+      return;
+    }
+
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+    script?.addEventListener('load', renderizar);
+    return () => {
+      script?.removeEventListener('load', renderizar);
+    };
+  }, [modal, iniciarSesionGoogle]);
 
   if (!modal) return null;
   const esLogin = modal === 'login';
@@ -53,7 +133,7 @@ export default function AuthModals() {
       <div
         role="dialog"
         aria-modal="true"
-        className="relative flex w-110 max-w-full flex-col gap-6 rounded-2xl bg-white p-8 shadow-xl"
+        className="relative flex w-110 max-w-full flex-col gap-5 rounded-2xl bg-white p-8 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <button type="button" onClick={cerrarModal} aria-label="Cerrar" className="absolute top-4 right-4 cursor-pointer">
@@ -92,6 +172,17 @@ export default function AuthModals() {
             {cargando ? 'Procesando...' : esLogin ? 'Ingresar' : 'Registrar'}
           </Button>
         </form>
+
+        {GOOGLE_CLIENT_ID && (
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex w-full items-center gap-3">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span className="text-xs text-slate-400">o continúa con</span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+            <div ref={googleBtnRef} className="flex min-h-10 w-full justify-center" />
+          </div>
+        )}
 
         <div className="flex flex-col items-center gap-3">
           <span className="text-xs text-slate-400">{esLogin ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?'}</span>
