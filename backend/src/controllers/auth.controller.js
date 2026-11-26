@@ -110,3 +110,15 @@ export async function login(req, res, next) {
     return next(error);
   }
 }
+
+export async function me(req, res, next) {
+  try {
+    const resultado = await authService.getMe(req.user.id_usuario);
+    return res.status(200).json(resultado);
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    return next(error);
+  }
+}
