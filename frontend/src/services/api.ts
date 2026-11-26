@@ -23,6 +23,8 @@ export const getProductos = async (): Promise<ProductoConCategoria[]> => {
     ...p,
     id: aNumero(p.id),
     id_categoria: p.id_categoria === null || p.id_categoria === undefined ? null : aNumero(p.id_categoria),
+    marca_id: p.marca_id === null || p.marca_id === undefined ? null : aNumero(p.marca_id),
+    marca_nombre: p.marca_nombre ?? null,
     precio: aNumero(p.precio),
     en_oferta: Boolean(p.en_oferta),
     precio_oferta: p.precio_oferta === null || p.precio_oferta === undefined ? null : aNumero(p.precio_oferta),

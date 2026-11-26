@@ -23,10 +23,12 @@ export interface Producto {
   en_oferta: boolean | null;
   precio_oferta: number | null;
   id_categoria: number | null;
+  marca_id?: number | null;
 }
 
 export interface ProductoConCategoria extends Producto {
   categoria_nombre: string | null;
+  marca_nombre?: string | null;
 }
 
 export interface Inventario {

@@ -103,6 +103,7 @@ export default function LandingPage() {
                     key={p.id}
                     id={p.id}
                     category={p.categoria_nombre ?? 'Sin categoría'}
+                    brand={p.marca_nombre}
                     name={p.titulo}
                     price={enOferta ? p.precio_oferta! : p.precio}
                     originalPrice={enOferta ? p.precio : undefined}

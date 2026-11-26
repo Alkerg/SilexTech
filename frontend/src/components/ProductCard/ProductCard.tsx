@@ -5,6 +5,7 @@ import Button from '../../shared/Button/Button';
 interface ProductCardProps {
   id: number;
   category: string;
+  brand?: string | null;
   name: string;
   price: number;
   originalPrice?: number;
@@ -20,6 +21,7 @@ const priceFormatter = new Intl.NumberFormat('en-US', {
 export default function ProductCard({
   id,
   category,
+  brand,
   name,
   price,
   originalPrice,
@@ -64,7 +66,14 @@ export default function ProductCard({
 
       <div className="flex flex-1 flex-col justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-slate-400">{category}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {brand && (
+              <span className="text-[11px] font-bold tracking-[0.5px] text-brand-dark uppercase">
+                {brand}
+              </span>
+            )}
+            <span className="text-xs text-slate-400">{category}</span>
+          </div>
           <Link to={`/producto/${id}`}>
             <h3 className="text-sm font-semibold text-slate-900 hover:underline">{name}</h3>
           </Link>
