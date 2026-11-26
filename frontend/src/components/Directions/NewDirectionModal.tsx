@@ -1,5 +1,7 @@
 import { type SubmitEventHandler } from 'react';
+import Button from '../../shared/Button/Button';
 import Icon from '../../shared/Icon/Icon';
+import Input from '../../shared/Input/Input';
 
 export interface NewDirectionData {
   alias: string;
@@ -21,20 +23,6 @@ interface NewDirectionModalProps {
 const etiqueta = 'text-xs leading-[1.2] font-bold tracking-[0.48px] text-slate-600';
 const campo =
   'w-full rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-[1.2] text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand';
-
-function InputField({
-  etiqueta: texto,
-  name,
-  className = '',
-  ...props
-}: { etiqueta: string; name: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className={`flex flex-col items-stretch gap-1.5 ${className}`}>
-      <span className={etiqueta}>{texto}</span>
-      <input name={name} {...props} className={campo} />
-    </label>
-  );
-}
 
 function Selector({
   etiqueta: texto,
@@ -130,30 +118,30 @@ export default function NewDirectionModal({ onClose, onSave }: NewDirectionModal
         <form onSubmit={guardar} className="flex flex-col items-stretch gap-6">
           <div className="flex flex-col items-stretch gap-4">
             <div className="flex items-center gap-4">
-              <InputField
-                etiqueta="Alias de la dirección"
+              <Input
+                label="Alias de la dirección"
                 name="alias"
                 placeholder="Ej. Casa, Oficina"
-                className="min-w-0 flex-1"
+                containerClassName="min-w-0 flex-1"
               />
-              <InputField
-                etiqueta="Destinatario *"
+              <Input
+                label="Destinatario *"
                 name="destinatario"
                 placeholder="Nombre y apellidos"
                 required
-                className="min-w-0 flex-1"
+                containerClassName="min-w-0 flex-1"
               />
             </div>
 
-            <InputField
-              etiqueta="Dirección (calle y número) *"
+            <Input
+              label="Dirección (calle y número) *"
               name="direccion"
               placeholder="Ej. 742 Evergreen Terrace"
               required
             />
 
-            <InputField
-              etiqueta="Apartamento, piso o suite"
+            <Input
+              label="Apartamento, piso o suite"
               name="complemento"
               placeholder="Opcional"
             />
@@ -164,8 +152,8 @@ export default function NewDirectionModal({ onClose, onSave }: NewDirectionModal
               <Selector etiqueta="Distrito *" name="distrito" required />
             </div>
 
-            <InputField
-              etiqueta="Teléfono *"
+            <Input
+              label="Teléfono *"
               name="telefono"
               type="tel"
               placeholder="+1 (000) 000-0000"
@@ -185,22 +173,12 @@ export default function NewDirectionModal({ onClose, onSave }: NewDirectionModal
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-md bg-slate-100 px-[18px] py-2.5 text-sm leading-[1.2] font-semibold text-slate-600 shadow-sm hover:bg-slate-200"
-            >
+            <Button variant="secondary" size="lg" onClick={onClose}>
               Cancelar
-            </button>
-            <button
-              type="submit"
-              className="flex cursor-pointer items-center gap-2 rounded-md bg-brand px-5 py-2.5 shadow-sm hover:brightness-110"
-            >
-              <Icon name="check" className="text-[18px]! text-white" />
-              <span className="text-sm leading-[1.2] font-semibold text-white">
-                Guardar dirección
-              </span>
-            </button>
+            </Button>
+            <Button type="submit" size="lg" icon="check">
+              Guardar dirección
+            </Button>
           </div>
         </form>
       </div>

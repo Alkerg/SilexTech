@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Button from '../Button/Button';
 import Icon from '../Icon/Icon';
 import logo from '../../assets/landing/logo.jpg';
 import avatar from '../../assets/landing/avatar.jpg';
@@ -49,16 +50,16 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
           </span>
         </Link>
 
-        <button
-          type="button"
+        <Button
+          variant="dark"
           aria-expanded={menu === 'categorias'}
           onClick={() => alternar('categorias')}
-          className="flex cursor-pointer items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 shadow-sm sm:gap-2 sm:px-4"
+          className="gap-1.5 px-3 sm:gap-2 sm:px-4"
         >
           <Icon name="grid_view" className="text-base! text-white" />
-          <span className="hidden text-sm font-semibold tracking-[0.35px] text-white sm:inline">Categorías</span>
+          <span className="hidden tracking-[0.35px] sm:inline">Categorías</span>
           <Icon name={menu === 'categorias' ? 'expand_less' : 'expand_more'} className="text-base! text-slate-300" />
-        </button>
+        </Button>
 
         {menu === 'categorias' && (
           <div className="absolute inset-x-4 top-full z-30 mt-2 grid max-h-[75vh] grid-cols-1 gap-5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-2xl sm:grid-cols-2 md:inset-x-auto md:left-0 md:max-h-none md:w-150 md:grid-cols-3 md:gap-6 md:overflow-visible md:p-6 lg:w-180">
@@ -163,14 +164,13 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
             )}
           </>
         ) : (
-          <button
-            type="button"
+          <Button
+            icon="login"
             onClick={() => abrirModal('login')}
-            className="flex cursor-pointer items-center gap-1.5 rounded-md bg-brand px-3 py-2 shadow-sm hover:brightness-110 sm:gap-2 sm:px-4"
+            className="gap-1.5 px-3 text-xs whitespace-nowrap sm:gap-2 sm:px-4 sm:text-sm"
           >
-            <Icon name="login" className="text-[18px]! text-white" />
-            <span className="whitespace-nowrap text-xs font-semibold text-white sm:text-sm">Iniciar sesión</span>
-          </button>
+            Iniciar sesión
+          </Button>
         )}
       </div>
     </header>

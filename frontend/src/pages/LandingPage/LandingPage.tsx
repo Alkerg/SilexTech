@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import ProductCard from '../../components/ProductCard/ProductCard';
+import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
 import Navbar from '../../shared/Navbar/Navbar';
@@ -85,13 +86,9 @@ export default function LandingPage() {
           ) : error ? (
             <div className="flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-8 text-center text-rose-700">
               <p className="font-medium">{error}</p>
-              <button
-                type="button"
-                onClick={cargarDatos}
-                className="cursor-pointer rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-700"
-              >
+              <Button variant="danger" onClick={cargarDatos}>
                 Reintentar conexión
-              </button>
+              </Button>
             </div>
           ) : productos.length === 0 ? (
             <div className="flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 p-12 text-center text-slate-500">
