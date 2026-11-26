@@ -23,6 +23,7 @@ export interface Producto {
   en_oferta: boolean | null;
   precio_oferta: number | null;
   id_categoria: number | null;
+  id_subcategoria?: number | null;
   marca_id?: number | null;
 }
 

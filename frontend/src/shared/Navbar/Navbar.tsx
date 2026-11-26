@@ -110,7 +110,7 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
                     c.subcategorias.map((s) => (
                       <Link
                         key={s.id_subcategoria}
-                        to={`/buscar?subcategoria=${s.id_subcategoria}&q=${encodeURIComponent(s.nombre)}`}
+                        to={`/buscar?subcategoria=${s.id_subcategoria}`}
                         onClick={() => setMenu(null)}
                         className="text-xs font-medium text-slate-600 transition-colors hover:text-brand"
                       >
