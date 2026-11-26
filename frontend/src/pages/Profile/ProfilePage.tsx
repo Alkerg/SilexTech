@@ -3,7 +3,6 @@ import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import Footer from '../../shared/Footer/Footer';
 import { useAuth } from '../../context/AuthContext';
-import { categoriasMock } from '../../data/landingMock';
 import avatar from '../../assets/landing/avatar.jpg';
 import OrdersTab from './OrdersTab';
 import DirectionsTab from './DirectionsTab';
@@ -36,7 +35,7 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <Navbar categorias={categoriasMock} />
+      <Navbar />
 
       <main className="mx-auto flex w-full max-w-[1036px] flex-col gap-6 px-8 pt-8 pb-16 min-[1280px]:max-w-[1280px] min-[1280px]:px-[122px]">
         <div className="flex flex-col items-stretch gap-2">

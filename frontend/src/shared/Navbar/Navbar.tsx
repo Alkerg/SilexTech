@@ -6,17 +6,43 @@ import logo from '../../assets/landing/logo.jpg';
 import avatar from '../../assets/landing/avatar.jpg';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { categoriasMock } from '../../data/landingMock';
+import { getCategorias } from '../../services/api';
 import type { Categoria } from '../../types/database';
 
 type Menu = 'categorias' | 'perfil' | null;
 
-export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }) {
+let categoriasCache: Categoria[] | null = null;
+
+export default function Navbar({ categorias: categoriasProp }: { categorias?: Categoria[] }) {
   const navigate = useNavigate();
   const { user, abrirModal, cerrarSesion } = useAuth();
   const { totalItems } = useCart();
+  const [categoriasInternas, setCategoriasInternas] = useState<Categoria[]>(categoriasCache ?? []);
   const [menu, setMenu] = useState<Menu>(null);
   const [busqueda, setBusqueda] = useState('');
   const contenedor = useRef<HTMLElement>(null);
+
+  const categorias = categoriasProp ?? categoriasInternas;
+
+  useEffect(() => {
+    if (categoriasProp !== undefined || categoriasCache !== null) return;
+
+    let activo = true;
+    getCategorias()
+      .then((data) => {
+        categoriasCache = data;
+        if (activo) setCategoriasInternas(data);
+      })
+      .catch((err) => {
+        console.warn('No se pudo conectar para cargar categorías; usando mock de respaldo:', err);
+        if (activo) setCategoriasInternas(categoriasMock);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [categoriasProp]);
 
 
   useEffect(() => {

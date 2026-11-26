@@ -5,9 +5,8 @@ import Footer from '../../shared/Footer/Footer';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
 import Navbar from '../../shared/Navbar/Navbar';
 import { useCart } from '../../context/CartContext';
-import { categoriasMock } from '../../data/landingMock';
-import { getCategorias, getProductos } from '../../services/api';
-import type { Categoria, ProductoConCategoria } from '../../types/database';
+import { getProductos } from '../../services/api';
+import type { ProductoConCategoria } from '../../types/database';
 
 function tieneOfertaValida(p: ProductoConCategoria): boolean {
   return Boolean(p.en_oferta) && p.precio_oferta !== null && p.precio_oferta < p.precio;
@@ -16,7 +15,6 @@ function tieneOfertaValida(p: ProductoConCategoria): boolean {
 export default function LandingPage() {
   const { agregar } = useCart();
   const [productos, setProductos] = useState<ProductoConCategoria[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,15 +22,8 @@ export default function LandingPage() {
     setCargando(true);
     setError(null);
     try {
-      const [prodsData, catsData] = await Promise.all([
-        getProductos(),
-        getCategorias().catch((err) => {
-          console.warn('Error al cargar categorías desde la API:', err);
-          return [] as Categoria[];
-        }),
-      ]);
+      const prodsData = await getProductos();
       setProductos(prodsData);
-      setCategorias(catsData);
     } catch (err) {
       console.error('Error al cargar productos desde la API:', err);
       setError('No se pudieron cargar los productos desde la base de datos.');
@@ -66,7 +57,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <Navbar categorias={categorias.length > 0 ? categorias : categoriasMock} />
+      <Navbar />
 
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-4 pt-6 pb-12 sm:px-6 lg:gap-20 lg:px-8 lg:pt-8 lg:pb-20">
         {cargando ? (
