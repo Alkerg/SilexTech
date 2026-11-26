@@ -9,6 +9,10 @@ import { categoriasMock } from '../../data/landingMock';
 import { getCategorias, getProductos } from '../../services/api';
 import type { Categoria, ProductoConCategoria } from '../../types/database';
 
+function tieneOfertaValida(p: ProductoConCategoria): boolean {
+  return Boolean(p.en_oferta) && p.precio_oferta !== null && p.precio_oferta < p.precio;
+}
+
 export default function LandingPage() {
   const { agregar } = useCart();
   const [productos, setProductos] = useState<ProductoConCategoria[]>([]);
@@ -41,6 +45,25 @@ export default function LandingPage() {
     cargarDatos();
   }, [cargarDatos]);
 
+  const productosEnOferta = productos.filter(tieneOfertaValida);
+
+  const renderProducto = (p: ProductoConCategoria) => {
+    const enOferta = tieneOfertaValida(p);
+    return (
+      <ProductCard
+        key={p.id}
+        id={p.id}
+        category={p.categoria_nombre ?? 'Sin categoría'}
+        brand={p.marca_nombre}
+        name={p.titulo}
+        price={enOferta ? p.precio_oferta! : p.precio}
+        originalPrice={enOferta ? p.precio : undefined}
+        imageUrl={p.imagen_url ?? undefined}
+        onAdd={() => agregar(p.id)}
+      />
+    );
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar categorias={categorias.length > 0 ? categorias : categoriasMock} />
@@ -50,6 +73,31 @@ export default function LandingPage() {
           <div className="h-80 w-full animate-pulse rounded-2xl bg-slate-200 sm:h-96 lg:h-115" />
         ) : (
           <OffersCarousel productos={productos} />
+        )}
+
+        {!cargando && !error && productosEnOferta.length > 0 && (
+          <section className="flex w-full flex-col items-start gap-8">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+              <div className="flex flex-col items-start gap-1">
+                <div className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-full bg-rose-600" />
+                  <h2 className="text-2xl leading-8 font-bold tracking-[-0.6px] text-slate-900">
+                    En Oferta
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Descuentos especiales por tiempo limitado
+                </p>
+              </div>
+              <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600">
+                {productosEnOferta.length} {productosEnOferta.length === 1 ? 'oferta activa' : 'ofertas activas'}
+              </span>
+            </div>
+
+            <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {productosEnOferta.map(renderProducto)}
+            </div>
+          </section>
         )}
 
         <section className="flex w-full flex-col items-start gap-8">
@@ -96,22 +144,7 @@ export default function LandingPage() {
             </div>
           ) : (
             <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {productos.map((p) => {
-                const enOferta = !!p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio;
-                return (
-                  <ProductCard
-                    key={p.id}
-                    id={p.id}
-                    category={p.categoria_nombre ?? 'Sin categoría'}
-                    brand={p.marca_nombre}
-                    name={p.titulo}
-                    price={enOferta ? p.precio_oferta! : p.precio}
-                    originalPrice={enOferta ? p.precio : undefined}
-                    imageUrl={p.imagen_url ?? undefined}
-                    onAdd={() => agregar(p.id)}
-                  />
-                );
-              })}
+              {productos.map(renderProducto)}
             </div>
           )}
         </section>
