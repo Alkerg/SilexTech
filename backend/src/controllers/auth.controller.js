@@ -1,0 +1,73 @@
+import * as authService from '../services/auth.service.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validarRegistro(body) {
+  if (!body || typeof body !== 'object') {
+    return { error: 'Datos de registro inválidos' };
+  }
+
+  const { nombre, apellido, email, password, telefono } = body;
+
+  if (typeof nombre !== 'string' || nombre.trim().length === 0) {
+    return { error: 'El nombre es obligatorio' };
+  }
+  if (nombre.trim().length > 100) {
+    return { error: 'El nombre no puede superar los 100 caracteres' };
+  }
+
+  if (apellido !== undefined && apellido !== null && typeof apellido !== 'string') {
+    return { error: 'El apellido debe ser texto' };
+  }
+  const apellidoLimpio = typeof apellido === 'string' ? apellido.trim() || null : null;
+  if (apellidoLimpio && apellidoLimpio.length > 100) {
+    return { error: 'El apellido no puede superar los 100 caracteres' };
+  }
+
+  if (typeof email !== 'string' || email.trim().length === 0) {
+    return { error: 'El correo electrónico es obligatorio' };
+  }
+  const emailLimpio = email.trim().toLowerCase();
+  if (emailLimpio.length > 254 || !EMAIL_REGEX.test(emailLimpio)) {
+    return { error: 'El formato del correo electrónico no es válido' };
+  }
+
+  if (typeof password !== 'string' || password.length < 6) {
+    return { error: 'La contraseña debe tener al menos 6 caracteres' };
+  }
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return { error: 'La contraseña no puede superar los 72 caracteres' };
+  }
+
+  if (telefono !== undefined && telefono !== null && typeof telefono !== 'string') {
+    return { error: 'El teléfono debe ser texto' };
+  }
+  const telefonoLimpio = typeof telefono === 'string' ? telefono.trim() || null : null;
+
+  return {
+    data: {
+      nombre: nombre.trim(),
+      apellido: apellidoLimpio,
+      email: emailLimpio,
+      password,
+      telefono: telefonoLimpio,
+    },
+  };
+}
+
+export async function register(req, res, next) {
+  try {
+    const validacion = validarRegistro(req.body);
+    if (validacion.error) {
+      return res.status(400).json({ error: validacion.error });
+    }
+
+    const sesion = await authService.register(validacion.data);
+    return res.status(201).json(sesion);
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    return next(error);
+  }
+}
