@@ -39,12 +39,12 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
   return (
     <header
       ref={contenedor}
-      className="sticky top-0 z-10 flex h-20 items-center gap-8 border-b border-slate-200 bg-white/90 px-8 backdrop-blur"
+      className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur md:h-20 md:flex-nowrap md:justify-start md:gap-6 md:py-0 lg:gap-8 lg:px-8"
     >
-      <div className="relative flex items-center gap-6">
-        <Link to="/" className="flex items-center gap-3">
+      <div className="static flex items-center gap-2.5 sm:gap-6 md:relative">
+        <Link to="/" className="flex items-center gap-2 sm:gap-3">
           <img src={logo} alt="" className="size-8 shrink-0 object-cover" />
-          <span className="font-display text-xl leading-[1.2] font-bold tracking-[-0.5px] text-slate-900">
+          <span className="font-display text-lg leading-[1.2] font-bold tracking-[-0.5px] text-slate-900 sm:text-xl">
             Silex<span className="text-brand-dark">Tech</span>
           </span>
         </Link>
@@ -53,17 +53,17 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
           type="button"
           aria-expanded={menu === 'categorias'}
           onClick={() => alternar('categorias')}
-          className="flex cursor-pointer items-center gap-2 rounded-md bg-slate-900 px-4 py-2 shadow-sm"
+          className="flex cursor-pointer items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 shadow-sm sm:gap-2 sm:px-4"
         >
           <Icon name="grid_view" className="text-base! text-white" />
-          <span className="text-sm font-semibold tracking-[0.35px] text-white">Categorías</span>
+          <span className="hidden text-sm font-semibold tracking-[0.35px] text-white sm:inline">Categorías</span>
           <Icon name={menu === 'categorias' ? 'expand_less' : 'expand_more'} className="text-base! text-slate-300" />
         </button>
 
         {menu === 'categorias' && (
-          <div className="absolute top-full left-0 mt-2 grid w-180 grid-cols-3 gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div className="absolute inset-x-4 top-full z-30 mt-2 grid max-h-[75vh] grid-cols-1 gap-5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-2xl sm:grid-cols-2 md:inset-x-auto md:left-0 md:max-h-none md:w-150 md:grid-cols-3 md:gap-6 md:overflow-visible md:p-6 lg:w-180">
             {categorias.length === 0 && (
-              <p className="col-span-3 text-center text-sm text-slate-400 py-4">Sin categorías disponibles</p>
+              <p className="col-span-full text-center text-sm text-slate-400 py-4">Sin categorías disponibles</p>
             )}
             {categorias.map((c) => (
               <div key={c.id_categoria} className="flex flex-col gap-2">
@@ -100,7 +100,7 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
         )}
       </div>
 
-      <form onSubmit={buscar} className="flex flex-1 items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2">
+      <form onSubmit={buscar} className="order-last flex w-full items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2 md:order-none md:w-auto md:flex-1">
         <Icon name="search" className="text-xl! text-slate-400" />
         <input
           type="search"
@@ -111,7 +111,7 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
         />
       </form>
 
-      <div className="relative flex items-center gap-5">
+      <div className="relative flex items-center gap-3 sm:gap-5">
         <Link to="/carrito" aria-label="Carrito" className="relative size-6">
           <Icon name="shopping_cart" className="absolute top-0 left-0 text-slate-700" />
           <span className="absolute -top-1 left-3.5 flex size-4 items-center justify-center rounded-full bg-slate-900 text-[10px] leading-[1.2] font-bold text-white">
@@ -119,7 +119,7 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
           </span>
         </Link>
 
-        <div className="h-6 w-px shrink-0 bg-slate-200" />
+        <div className="hidden h-6 w-px shrink-0 bg-slate-200 sm:block" />
 
         {user ? (
           <>
@@ -134,7 +134,9 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
                 alt=""
                 className="size-8 shrink-0 rounded-full border border-slate-200 object-cover"
               />
-              {user.nombre} {user.apellido}
+              <span className="hidden lg:inline">
+                {user.nombre} {user.apellido}
+              </span>
               <Icon name="expand_more" className="text-base! text-slate-500" />
             </button>
 
@@ -164,10 +166,10 @@ export default function Navbar({ categorias = [] }: { categorias?: Categoria[] }
           <button
             type="button"
             onClick={() => abrirModal('login')}
-            className="flex cursor-pointer items-center gap-2 rounded-md bg-brand px-4 py-2 shadow-sm hover:brightness-110"
+            className="flex cursor-pointer items-center gap-1.5 rounded-md bg-brand px-3 py-2 shadow-sm hover:brightness-110 sm:gap-2 sm:px-4"
           >
             <Icon name="login" className="text-[18px]! text-white" />
-            <span className="text-sm font-semibold text-white">Iniciar sesión</span>
+            <span className="whitespace-nowrap text-xs font-semibold text-white sm:text-sm">Iniciar sesión</span>
           </button>
         )}
       </div>

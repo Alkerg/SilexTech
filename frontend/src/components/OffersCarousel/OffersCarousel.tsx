@@ -63,15 +63,15 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
     oferta.precioOriginal > 0 ? Math.round((ahorro / oferta.precioOriginal) * 100) : 0;
 
   return (
-    <section className="relative h-115 w-full overflow-hidden rounded-2xl bg-slate-950">
+    <section className="relative min-h-80 w-full overflow-hidden rounded-2xl bg-slate-950 sm:min-h-96 lg:h-115">
       <img
         src={oferta.imagen}
         alt=""
-        className="absolute inset-x-0 -top-25.25 h-165.75 w-full object-cover opacity-40"
+        className="absolute inset-0 size-full object-cover opacity-40 lg:inset-x-0 lg:-top-25.25 lg:h-165.75"
       />
       <div className="absolute inset-0 bg-linear-to-r from-slate-950 from-0% via-slate-950/80 via-50% to-transparent to-100%" />
 
-      <div className="absolute top-1 left-0 flex w-2xl max-w-full flex-col items-start gap-6 px-20 py-12">
+      <div className="relative z-1 flex w-full flex-col items-start gap-4 px-6 pt-8 pb-16 sm:gap-5 sm:px-16 sm:py-10 lg:absolute lg:top-1 lg:left-0 lg:w-2xl lg:max-w-full lg:gap-6 lg:px-20 lg:py-12">
         <div className="flex items-center gap-2">
           <span className="size-2 shrink-0 rounded-full bg-rose-600" />
           <span className="text-xs font-semibold tracking-[1.2px] text-rose-300 uppercase">
@@ -80,19 +80,19 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
         </div>
 
         <div className="flex w-full flex-col items-start gap-3">
-          <h1 className="w-full text-5xl leading-tight font-bold tracking-[-1.2px] text-white">
+          <h1 className="w-full text-2xl leading-tight font-bold tracking-[-0.6px] text-white sm:text-4xl lg:text-5xl lg:tracking-[-1.2px]">
             <Link to={`/producto/${oferta.id}`}>
               {oferta.tituloBlanco}
               <span className="text-brand-light">{oferta.tituloDestacado}</span>
             </Link>
           </h1>
-          <div className="w-full max-h-24 overflow-y-auto pr-3 text-base leading-relaxed text-slate-300 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-white/40">
+          <div className="w-full max-h-20 overflow-y-auto pr-3 text-sm leading-relaxed text-slate-300 sm:max-h-24 sm:text-base [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-white/40">
             <p>{oferta.descripcion}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
-          <span className="text-3xl font-bold text-white">
+          <span className="text-2xl font-bold text-white sm:text-3xl">
             {priceFormatter.format(oferta.precio)}
           </span>
           <span className="pb-0.5 text-sm text-slate-400 line-through">
@@ -110,7 +110,7 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
             type="button"
             onClick={anterior}
             aria-label="Anterior"
-            className="absolute top-52.5 left-6 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+            className="absolute bottom-4 left-6 z-2 flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20 sm:top-1/2 sm:bottom-auto sm:left-4 sm:size-10 sm:-translate-y-1/2 lg:top-52.5 lg:left-6 lg:translate-y-0"
           >
             <Icon name="chevron_left" className="text-[18px]! text-white" />
           </button>
@@ -118,14 +118,14 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
             type="button"
             onClick={siguiente}
             aria-label="Siguiente"
-            className="absolute top-52.5 right-6 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+            className="absolute bottom-4 left-17 z-2 flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20 sm:top-1/2 sm:right-4 sm:bottom-auto sm:left-auto sm:size-10 sm:-translate-y-1/2 lg:top-52.5 lg:right-6 lg:translate-y-0"
           >
             <Icon name="chevron_right" className="text-[18px]! text-white" />
           </button>
         </>
       )}
 
-      <div className="absolute right-6 bottom-6 flex items-center gap-2">
+      <div className="absolute right-6 bottom-6 z-2 flex items-center gap-2">
         {ofertas.map((_, i) => (
           <button
             key={i}

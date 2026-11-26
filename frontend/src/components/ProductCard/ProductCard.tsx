@@ -40,7 +40,7 @@ export default function ProductCard({
   };
 
   return (
-    <article className="flex min-h-90.25 w-71.5 flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    <article className="flex min-h-80 w-full flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:min-h-90.25 sm:p-5">
       <div className="relative flex h-48 w-full items-center justify-center rounded-md bg-slate-50 p-4">
         {hasDiscount && (
           <span className="absolute top-2.5 left-2.5 rounded bg-rose-600 px-2 py-0.5 text-xs font-bold text-white shadow-xs">
@@ -51,7 +51,7 @@ export default function ProductCard({
           <img
             src={imageUrl}
             alt={name}
-            className="h-29.25 w-53.5 object-cover"
+            className="h-29.25 w-full max-w-53.5 object-cover"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = 'https://placehold.co/400x300/png?text=Sin+Imagen';
             }}
@@ -69,7 +69,7 @@ export default function ProductCard({
           </Link>
         </div>
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-col items-start gap-0.5">
             {hasDiscount && (
               <div className="flex items-center gap-1.5">

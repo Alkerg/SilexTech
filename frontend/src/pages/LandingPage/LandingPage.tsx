@@ -44,9 +44,9 @@ export default function LandingPage() {
     <div className="min-h-screen bg-slate-50">
       <Navbar categorias={categorias.length > 0 ? categorias : categoriasMock} />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-20 px-8 pt-8 pb-20">
+      <main className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-4 pt-6 pb-12 sm:px-6 lg:gap-20 lg:px-8 lg:pt-8 lg:pb-20">
         {cargando ? (
-          <div className="h-115 w-full animate-pulse rounded-2xl bg-slate-200" />
+          <div className="h-80 w-full animate-pulse rounded-2xl bg-slate-200 sm:h-96 lg:h-115" />
         ) : (
           <OffersCarousel productos={productos} />
         )}
@@ -64,11 +64,11 @@ export default function LandingPage() {
           </div>
 
           {cargando ? (
-            <div className="flex w-full flex-wrap items-stretch gap-6">
+            <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="flex h-90.25 w-71.5 animate-pulse flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
+                  className="flex h-90.25 w-full animate-pulse flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5"
                 >
                   <div className="h-48 w-full rounded-md bg-slate-100" />
                   <div className="flex flex-col gap-2">
@@ -98,7 +98,7 @@ export default function LandingPage() {
               <p className="text-base font-medium">No se encontraron productos disponibles en la base de datos.</p>
             </div>
           ) : (
-            <div className="flex w-full flex-wrap items-stretch gap-6">
+            <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {productos.map((p) => {
                 const enOferta = !!p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio;
                 return (
