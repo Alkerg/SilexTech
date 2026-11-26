@@ -1,6 +1,8 @@
+import { OAuth2Client } from 'google-auth-library';
 import db from '../config/db.js';
 import { comparePassword, hashPassword, signToken } from '../utils/auth.utils.js';
 
+export const googleClient = new OAuth2Client();
 const DUMMY_HASH = await hashPassword('silextech-timing-guard');
 
 function httpError(statusCode, message) {
@@ -103,4 +105,71 @@ export async function getMe(idUsuario) {
   }
 
   return { user: mapUsuario(rows[0]) };
+}
+
+export async function loginWithGoogle(idToken) {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    throw new Error('Falta definir GOOGLE_CLIENT_ID en las variables de entorno (.env)');
+  }
+
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: clientId,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    throw httpError(401, 'Token de Google inválido o expirado');
+  }
+
+  if (!payload?.sub || !payload?.email || payload.email_verified !== true) {
+    throw httpError(401, 'La cuenta de Google no tiene un correo verificado válido');
+  }
+
+  const googleId = payload.sub;
+  const normalizedEmail = payload.email.trim().toLowerCase();
+
+  const { rows: foundRows } = await db.query(
+    `SELECT id_usuario, nombre, apellido, email, telefono, rol, fecha_registro, google_id
+     FROM usuarios
+     WHERE google_id = $1 OR LOWER(email) = $2
+     ORDER BY CASE WHEN google_id = $1 THEN 0 ELSE 1 END
+     LIMIT 1`,
+    [googleId, normalizedEmail]
+  );
+
+  const existing = foundRows[0];
+  if (existing) {
+    if (existing.google_id && existing.google_id !== googleId) {
+      throw httpError(409, 'El correo electrónico ya está vinculado a otra cuenta de Google');
+    }
+    if (!existing.google_id) {
+      const { rows: linked } = await db.query(
+        `UPDATE usuarios
+         SET google_id = $1
+         WHERE id_usuario = $2
+         RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
+        [googleId, existing.id_usuario]
+      );
+      return crearSesion(linked[0]);
+    }
+    return crearSesion(existing);
+  }
+
+  const nombre =
+    payload.given_name?.trim() ||
+    payload.name?.trim() ||
+    normalizedEmail.split('@')[0];
+  const apellido = payload.family_name?.trim() || null;
+
+  const { rows: inserted } = await db.query(
+    `INSERT INTO usuarios (nombre, apellido, email, google_id)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
+    [nombre, apellido, normalizedEmail, googleId]
+  );
+
+  return crearSesion(inserted[0]);
 }
