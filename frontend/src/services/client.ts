@@ -36,6 +36,10 @@ apiClient.interceptors.response.use(
       // Si la sesión caduca o es inválida, se puede limpiar o notificar
       // localStorage.removeItem('silextech_sesion');
     }
+    const apiMessage = error.response?.data?.error || error.response?.data?.message;
+    if (typeof apiMessage === 'string' && apiMessage) {
+      error.message = apiMessage;
+    }
     return Promise.reject(error);
   }
 );
