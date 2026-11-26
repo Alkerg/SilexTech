@@ -55,6 +55,28 @@ function validarRegistro(body) {
   };
 }
 
+function validarLogin(body) {
+  if (!body || typeof body !== 'object') {
+    return { error: 'Datos de inicio de sesión inválidos' };
+  }
+
+  const { email, password } = body;
+
+  if (typeof email !== 'string' || email.trim().length === 0) {
+    return { error: 'El correo electrónico es obligatorio' };
+  }
+  const emailLimpio = email.trim().toLowerCase();
+  if (emailLimpio.length > 254 || !EMAIL_REGEX.test(emailLimpio)) {
+    return { error: 'El formato del correo electrónico no es válido' };
+  }
+
+  if (typeof password !== 'string' || password.length === 0) {
+    return { error: 'La contraseña es obligatoria' };
+  }
+
+  return { data: { email: emailLimpio, password } };
+}
+
 export async function register(req, res, next) {
   try {
     const validacion = validarRegistro(req.body);
@@ -64,6 +86,23 @@ export async function register(req, res, next) {
 
     const sesion = await authService.register(validacion.data);
     return res.status(201).json(sesion);
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    return next(error);
+  }
+}
+
+export async function login(req, res, next) {
+  try {
+    const validacion = validarLogin(req.body);
+    if (validacion.error) {
+      return res.status(400).json({ error: validacion.error });
+    }
+
+    const sesion = await authService.login(validacion.data);
+    return res.status(200).json(sesion);
   } catch (error) {
     if (error.statusCode) {
       return res.status(error.statusCode).json({ error: error.message });
