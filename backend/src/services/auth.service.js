@@ -107,6 +107,70 @@ export async function getMe(idUsuario) {
   return { user: mapUsuario(rows[0]) };
 }
 
+async function buscarUsuarioGoogle(googleId, normalizedEmail) {
+  const { rows } = await db.query(
+    `SELECT id_usuario, nombre, apellido, email, telefono, rol, fecha_registro, google_id
+     FROM usuarios
+     WHERE google_id = $1 OR LOWER(email) = $2
+     ORDER BY CASE WHEN google_id = $1 THEN 0 ELSE 1 END
+     LIMIT 1`,
+    [googleId, normalizedEmail]
+  );
+  return rows[0] ?? null;
+}
+
+async function obtenerOCrearUsuarioGoogle(payload) {
+  const googleId = payload.sub;
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const nombre =
+    payload.given_name?.trim() ||
+    payload.name?.trim() ||
+    normalizedEmail.split('@')[0];
+  const apellido = payload.family_name?.trim() || null;
+
+  const resolverExistente = async (existing) => {
+    if (existing.google_id === googleId) {
+      return existing;
+    }
+    if (existing.google_id && existing.google_id !== googleId) {
+      throw httpError(409, 'El correo electrónico ya está vinculado a otra cuenta de Google');
+    }
+    const { rows: linked } = await db.query(
+      `UPDATE usuarios
+       SET google_id = $1,
+           apellido = COALESCE(apellido, $2)
+       WHERE id_usuario = $3
+       RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
+      [googleId, apellido, existing.id_usuario]
+    );
+    return linked[0];
+  };
+
+  const existing = await buscarUsuarioGoogle(googleId, normalizedEmail);
+  if (existing) {
+    return await resolverExistente(existing);
+  }
+
+  try {
+    const { rows: inserted } = await db.query(
+      `INSERT INTO usuarios (nombre, apellido, email, google_id)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
+      [nombre, apellido, normalizedEmail, googleId]
+    );
+    return inserted[0];
+  } catch (error) {
+    if (error.code === '23505') {
+      const concurrent = await buscarUsuarioGoogle(googleId, normalizedEmail);
+      if (concurrent) {
+        return await resolverExistente(concurrent);
+      }
+      throw httpError(409, 'El correo electrónico o cuenta de Google ya está registrado');
+    }
+    throw error;
+  }
+}
+
 export async function loginWithGoogle(idToken) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
@@ -128,48 +192,6 @@ export async function loginWithGoogle(idToken) {
     throw httpError(401, 'La cuenta de Google no tiene un correo verificado válido');
   }
 
-  const googleId = payload.sub;
-  const normalizedEmail = payload.email.trim().toLowerCase();
-
-  const { rows: foundRows } = await db.query(
-    `SELECT id_usuario, nombre, apellido, email, telefono, rol, fecha_registro, google_id
-     FROM usuarios
-     WHERE google_id = $1 OR LOWER(email) = $2
-     ORDER BY CASE WHEN google_id = $1 THEN 0 ELSE 1 END
-     LIMIT 1`,
-    [googleId, normalizedEmail]
-  );
-
-  const existing = foundRows[0];
-  if (existing) {
-    if (existing.google_id && existing.google_id !== googleId) {
-      throw httpError(409, 'El correo electrónico ya está vinculado a otra cuenta de Google');
-    }
-    if (!existing.google_id) {
-      const { rows: linked } = await db.query(
-        `UPDATE usuarios
-         SET google_id = $1
-         WHERE id_usuario = $2
-         RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
-        [googleId, existing.id_usuario]
-      );
-      return crearSesion(linked[0]);
-    }
-    return crearSesion(existing);
-  }
-
-  const nombre =
-    payload.given_name?.trim() ||
-    payload.name?.trim() ||
-    normalizedEmail.split('@')[0];
-  const apellido = payload.family_name?.trim() || null;
-
-  const { rows: inserted } = await db.query(
-    `INSERT INTO usuarios (nombre, apellido, email, google_id)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
-    [nombre, apellido, normalizedEmail, googleId]
-  );
-
-  return crearSesion(inserted[0]);
+  const usuarioRow = await obtenerOCrearUsuarioGoogle(payload);
+  return crearSesion(usuarioRow);
 }
