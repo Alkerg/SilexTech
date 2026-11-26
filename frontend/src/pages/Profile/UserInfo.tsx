@@ -1,5 +1,6 @@
+import Button from "../../shared/Button/Button";
+import Input from "../../shared/Input/Input";
 import { tarjeta, tituloSeccion } from "./ProfilePage";
-import UserInfoField from "./UserInfoField";
 
 export default function UserInfo({
   nombre,
@@ -22,26 +23,20 @@ export default function UserInfo({
       >
         <div className="flex w-full max-w-[672px] flex-col items-stretch gap-4">
           <div className="flex items-center gap-4">
-            <UserInfoField etiqueta="Nombre" defaultValue={nombre} className="flex-1" />
-            <UserInfoField etiqueta="Apellidos" defaultValue={apellido} className="flex-1" />
+            <Input label="Nombre" defaultValue={nombre} containerClassName="flex-1" />
+            <Input label="Apellidos" defaultValue={apellido} containerClassName="flex-1" />
           </div>
-          <UserInfoField etiqueta="Correo Electrónico" type="email" defaultValue={email} />
-          <UserInfoField etiqueta="Teléfono" type="tel" defaultValue={telefono} />
-          <UserInfoField etiqueta="Contraseña" type="password" defaultValue="••••••••••••" />
+          <Input label="Correo Electrónico" type="email" defaultValue={email} />
+          <Input label="Teléfono" type="tel" defaultValue={telefono} />
+          <Input label="Contraseña" type="password" defaultValue="••••••••••••" />
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="reset"
-              className="cursor-pointer rounded-md bg-slate-100 px-4 py-2 text-sm leading-[1.43] font-semibold text-slate-900 shadow-sm hover:bg-slate-200"
-            >
+            <Button type="reset" variant="secondary">
               Cancelar
-            </button>
-            <button
-              type="submit"
-              className="cursor-pointer rounded-md bg-brand px-5 py-2 text-sm leading-[1.43] font-bold text-white shadow-sm hover:brightness-110"
-            >
+            </Button>
+            <Button type="submit">
               Guardar Cambios
-            </button>
+            </Button>
           </div>
         </div>
       </form>

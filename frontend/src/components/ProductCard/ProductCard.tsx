@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import Button from '../../shared/Button/Button';
 
 interface ProductCardProps {
   id: number;
@@ -93,18 +94,13 @@ export default function ProductCard({
             )}
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant={agregado ? 'success' : 'primary'}
+            icon={agregado ? 'check' : 'shopping_bag'}
             onClick={handleAdd}
-            className={`flex cursor-pointer items-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:brightness-110 ${
-              agregado ? 'bg-emerald-600' : 'bg-brand'
-            }`}
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              {agregado ? 'check' : 'shopping_bag'}
-            </span>
             {agregado ? '¡Añadido!' : 'Añadir'}
-          </button>
+          </Button>
         </div>
       </div>
     </article>

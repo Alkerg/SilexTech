@@ -1,7 +1,7 @@
 import { useState } from "react";
 import DirectionCard from "../../components/Directions/DirectionCard";
 import NewDirectionModal from "../../components/Directions/NewDirectionModal";
-import Icon from "../../shared/Icon/Icon";
+import Button from "../../shared/Button/Button";
 import { tituloSeccion } from "./ProfilePage";
 
 export interface Direction {
@@ -39,14 +39,9 @@ export default function DirectionsTab() {
     <section className="flex flex-col items-stretch gap-4">
       <div className="flex items-center justify-between">
         <h2 className={tituloSeccion}>Direcciones Guardadas</h2>
-        <button
-          type="button"
-          className="flex cursor-pointer items-center gap-1 rounded-md bg-brand px-4 py-2 shadow-sm hover:brightness-110"
-          onClick={() => setModalAbierto(true)}
-        >
-          <Icon name="add" className="text-sm! text-white" />
-          <span className="text-xs leading-[1.33] font-bold text-white">Nueva Dirección</span>
-        </button>
+        <Button size="sm" icon="add" onClick={() => setModalAbierto(true)}>
+          Nueva Dirección
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
