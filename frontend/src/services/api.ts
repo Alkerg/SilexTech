@@ -52,3 +52,8 @@ export const registrar = async (regData: RegistroData): Promise<SesionResponse> 
   const { data } = await apiClient.post<SesionResponse>('/auth/register', regData);
   return data;
 };
+
+export const getMe = async (): Promise<Usuario> => {
+  const { data } = await apiClient.get<{ user: Usuario }>('/auth/me');
+  return data.user;
+};

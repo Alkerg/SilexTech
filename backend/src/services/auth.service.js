@@ -9,8 +9,8 @@ function httpError(statusCode, message) {
   return err;
 }
 
-function crearSesion(row) {
-  const user = {
+function mapUsuario(row) {
+  return {
     id_usuario: Number(row.id_usuario),
     nombre: row.nombre,
     apellido: row.apellido ?? '',
@@ -19,6 +19,10 @@ function crearSesion(row) {
     rol: row.rol,
     fecha_registro: row.fecha_registro,
   };
+}
+
+function crearSesion(row) {
+  const user = mapUsuario(row);
 
   const token = signToken({
     id_usuario: user.id_usuario,
@@ -83,4 +87,20 @@ export async function login({ email, password }) {
   }
 
   return crearSesion(row);
+}
+
+export async function getMe(idUsuario) {
+  const { rows } = await db.query(
+    `SELECT id_usuario, nombre, apellido, email, telefono, rol, fecha_registro
+     FROM usuarios
+     WHERE id_usuario = $1
+     LIMIT 1`,
+    [idUsuario]
+  );
+
+  if (!rows[0]) {
+    throw httpError(404, 'Usuario no encontrado');
+  }
+
+  return { user: mapUsuario(rows[0]) };
 }

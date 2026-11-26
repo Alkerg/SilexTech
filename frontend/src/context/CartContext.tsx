@@ -17,13 +17,14 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 function leerCarrito(): ItemCarrito[] {
   try {
-    return JSON.parse(localStorage.getItem(CLAVE) || '[]');
+    localStorage.removeItem(CLAVE);
+    return JSON.parse(sessionStorage.getItem(CLAVE) || '[]');
   } catch {
     return [];
   }
 }
 
-// Carrito local (invitado). La sincronización con las tablas carritos/carrito_item queda pendiente.
+// Carrito temporal por sesión de pestaña. La sincronización con carritos/carrito_item queda pendiente.
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ItemCarrito[]>(leerCarrito);
 
@@ -33,7 +34,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const nuevo = existe
         ? actual.map((i) => (i.id_producto === id_producto ? { ...i, cantidad: i.cantidad + 1 } : i))
         : [...actual, { id_producto, cantidad: 1 }];
-      localStorage.setItem(CLAVE, JSON.stringify(nuevo));
+      sessionStorage.setItem(CLAVE, JSON.stringify(nuevo));
       return nuevo;
     });
   };

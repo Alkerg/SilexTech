@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Usuario } from '../types/database';
 import * as api from '../services/api';
 
@@ -18,18 +18,46 @@ const CLAVE = 'silextech_sesion';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function leerSesion(): Usuario | null {
+function leerSesion(): api.SesionResponse | null {
   try {
     const raw = localStorage.getItem(CLAVE);
-    return raw ? (JSON.parse(raw).user as Usuario) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<api.SesionResponse>;
+    return parsed?.token && parsed?.user ? (parsed as api.SesionResponse) : null;
   } catch {
     return null;
   }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Usuario | null>(leerSesion);
+  const [user, setUser] = useState<Usuario | null>(() => leerSesion()?.user ?? null);
   const [modal, setModal] = useState<ModalAuth>(null);
+
+  useEffect(() => {
+    const sesion = leerSesion();
+    if (!sesion) return;
+
+    let activo = true;
+    api
+      .getMe()
+      .then((freshUser) => {
+        if (!activo) return;
+        localStorage.setItem(CLAVE, JSON.stringify({ token: sesion.token, user: freshUser }));
+        setUser(freshUser);
+      })
+      .catch((err: { response?: { status?: number } }) => {
+        if (!activo) return;
+        const status = err?.response?.status;
+        if (status === 401 || status === 404) {
+          localStorage.removeItem(CLAVE);
+          setUser(null);
+        }
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const guardar = (sesion: api.SesionResponse) => {
     localStorage.setItem(CLAVE, JSON.stringify(sesion));

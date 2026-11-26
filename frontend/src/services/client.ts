@@ -21,7 +21,7 @@ apiClient.interceptors.request.use(
         }
       }
     } catch {
-      // Ignorar error al parsear localstorage
+      // Ignorar error al parsear localStorage
     }
     return config;
   },
