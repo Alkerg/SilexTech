@@ -183,4 +183,126 @@ describe('POST /api/auth/google', () => {
 
     mock.restoreAll();
   });
+
+  it('inicia sesión directo sin UPDATE ni INSERT si google_id ya coincide', async () => {
+    mock.method(googleClient, 'verifyIdToken', async () => ({
+      getPayload: () => ({
+        sub: 'google-sub-existente',
+        email: 'ya.vinculado@silex.com',
+        email_verified: true,
+      }),
+    }));
+
+    let queryCount = 0;
+    mock.method(db, 'query', async () => {
+      queryCount += 1;
+      return {
+        rowCount: 1,
+        rows: [
+          {
+            id_usuario: '18',
+            nombre: 'Sofía',
+            apellido: 'Luna',
+            email: 'ya.vinculado@silex.com',
+            telefono: null,
+            rol: 'cliente',
+            fecha_registro: '2026-11-21T00:00:00.000Z',
+            google_id: 'google-sub-existente',
+          },
+        ],
+      };
+    });
+
+    const res = await fetch(baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'token-recurrente' }),
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(queryCount, 1);
+    const body = await res.json();
+    assert.equal(body.user.id_usuario, 18);
+
+    mock.restoreAll();
+  });
+
+  it('responde 409 si el email ya está vinculado a un google_id distinto, y resuelve colisiones 23505', async () => {
+    mock.method(googleClient, 'verifyIdToken', async () => ({
+      getPayload: () => ({
+        sub: 'google-otro',
+        email: 'conflicto@silex.com',
+        email_verified: true,
+      }),
+    }));
+
+    mock.method(db, 'query', async () => ({
+      rowCount: 1,
+      rows: [
+        {
+          id_usuario: '25',
+          nombre: 'Pedro',
+          apellido: null,
+          email: 'conflicto@silex.com',
+          rol: 'cliente',
+          google_id: 'google-original',
+        },
+      ],
+    }));
+
+    const resConflicto = await fetch(baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'token-conflicto' }),
+    });
+    assert.equal(resConflicto.status, 409);
+    mock.restoreAll();
+
+    // Colisión concurrente 23505 en doble clic de primer login con Google
+    mock.method(googleClient, 'verifyIdToken', async () => ({
+      getPayload: () => ({
+        sub: 'google-race',
+        email: 'race.google@silex.com',
+        email_verified: true,
+        given_name: 'Ana',
+      }),
+    }));
+
+    let selectCall = 0;
+    mock.method(db, 'query', async (sql) => {
+      if (sql.includes('SELECT')) {
+        selectCall += 1;
+        if (selectCall === 1) return { rowCount: 0, rows: [] };
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id_usuario: '44',
+              nombre: 'Ana',
+              apellido: null,
+              email: 'race.google@silex.com',
+              telefono: null,
+              rol: 'cliente',
+              fecha_registro: '2026-11-26T00:00:00.000Z',
+              google_id: 'google-race',
+            },
+          ],
+        };
+      }
+      const err = new Error('duplicate key value');
+      err.code = '23505';
+      throw err;
+    });
+
+    const resRace = await fetch(baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'token-race' }),
+    });
+    assert.equal(resRace.status, 200);
+    const bodyRace = await resRace.json();
+    assert.equal(bodyRace.user.id_usuario, 44);
+
+    mock.restoreAll();
+  });
 });
