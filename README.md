@@ -19,12 +19,20 @@ Usando React, Typescript y TailwindCSS para el frontend y Node.js, Express y Pos
     Crea un archivo `.env` dentro de la carpeta `backend/` tomando como
     referencia `backend/.env.example`:
       ```env
-      DATABASE_URL=<SUPABASE_CONNECTION_POOL_URL>
+      SUPABASE_URL=https://tu-proyecto.supabase.co
+      SUPABASE_ANON_KEY=tu_supabase_anon_key
+      DATABASE_URL=postgresql://usuario:password@host:6543/postgres
+      JWT_SECRET=genera_un_secreto_seguro_aqui
+      JWT_EXPIRES_IN=7d
+      GOOGLE_CLIENT_ID=tu_google_client_id.apps.googleusercontent.com
+      GOOGLE_CLIENT_SECRET=tu_google_client_secret
+      GOOGLE_CALLBACK_URL=http://localhost:3000/api/auth/google/callback
       ```
 
   - **Frontend:** Crea un archivo `.env` dentro de la carpeta `frontend/`:
       ```env
       VITE_API_URL=http://localhost:3000/api
+      VITE_GOOGLE_CLIENT_ID=tu_google_client_id.apps.googleusercontent.com
       ```
 
     ---
