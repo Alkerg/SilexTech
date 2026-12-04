@@ -39,6 +39,71 @@ export const getProductos = async (): Promise<ProductoConCategoria[]> => {
   return data.map(normalizarProducto);
 };
 
+export type OrdenBusqueda = 'relevancia' | 'precio_asc' | 'precio_desc';
+
+export interface FiltrosBusqueda {
+  q?: string;
+  categoria?: number | null;
+  subcategoria?: number | null;
+  marcas?: number[];
+  precioMin?: number | null;
+  precioMax?: number | null;
+  orden?: OrdenBusqueda;
+  pagina?: number;
+  limite?: number;
+}
+
+export interface FacetaCategoria {
+  id_categoria: number;
+  nombre: string;
+  count: number;
+}
+
+export interface FacetaMarca {
+  id_marca: number;
+  nombre: string;
+  count: number;
+}
+
+export interface ResultadoBusqueda {
+  items: ProductoConCategoria[];
+  total: number;
+  pagina: number;
+  limite: number;
+  totalPaginas: number;
+  facetas: {
+    categorias: FacetaCategoria[];
+    marcas: FacetaMarca[];
+  };
+}
+
+/** Búsqueda paginada con filtros, resuelta en el backend (GET /productos/buscar). */
+export const buscarProductos = async (
+  filtros: FiltrosBusqueda,
+  { signal }: { signal?: AbortSignal } = {}
+): Promise<ResultadoBusqueda> => {
+  const params: Record<string, string> = {};
+  if (filtros.q?.trim()) params.q = filtros.q.trim();
+  if (filtros.categoria) params.categoria = String(filtros.categoria);
+  if (filtros.subcategoria) params.subcategoria = String(filtros.subcategoria);
+  if (filtros.marcas?.length) params.marcas = filtros.marcas.join(',');
+  if (filtros.precioMin != null) params.precio_min = String(filtros.precioMin);
+  if (filtros.precioMax != null) params.precio_max = String(filtros.precioMax);
+  if (filtros.orden && filtros.orden !== 'relevancia') params.orden = filtros.orden;
+  if (filtros.pagina && filtros.pagina > 1) params.pagina = String(filtros.pagina);
+  if (filtros.limite) params.limite = String(filtros.limite);
+
+  const { data } = await apiClient.get<ResultadoBusqueda>('/productos/buscar', { params, signal });
+  return {
+    ...data,
+    items: data.items.map(normalizarProducto),
+    facetas: {
+      categorias: data.facetas.categorias.map((c) => ({ ...c, id_categoria: aNumero(c.id_categoria) })),
+      marcas: data.facetas.marcas.map((m) => ({ ...m, id_marca: aNumero(m.id_marca) })),
+    },
+  };
+};
+
 /** Devuelve el producto o `null` si no existe (la API responde 404 o 400). */
 export const getProductoPorId = async (id: number | string): Promise<ProductoConCategoria | null> => {
   try {
