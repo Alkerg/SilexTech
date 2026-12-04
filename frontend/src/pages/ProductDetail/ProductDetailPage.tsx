@@ -6,7 +6,7 @@ import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import { useCart } from '../../context/CartContext';
-import { getProductoPorId, getProductos } from '../../services/api';
+import { buscarProductos, getProductoPorId } from '../../services/api';
 import { priceFormatter } from '../../shared/priceFormatter';
 import type { ProductoConCategoria } from '../../types/database';
 
@@ -59,13 +59,13 @@ export default function ProductDetailPage() {
 
       if (encontrado?.id_categoria == null) return;
       try {
-        const productos = await getProductos();
+        // Se pide uno extra porque el propio producto puede venir entre los resultados.
+        const { items } = await buscarProductos({
+          categoria: encontrado.id_categoria,
+          limite: MAX_RELACIONADOS + 1,
+        });
         if (!vigente) return;
-        setRelacionados(
-          productos
-            .filter((p) => p.id !== encontrado.id && p.id_categoria === encontrado.id_categoria)
-            .slice(0, MAX_RELACIONADOS)
-        );
+        setRelacionados(items.filter((p) => p.id !== encontrado.id).slice(0, MAX_RELACIONADOS));
       } catch (err) {
         console.error('Error al cargar productos relacionados:', err);
       }

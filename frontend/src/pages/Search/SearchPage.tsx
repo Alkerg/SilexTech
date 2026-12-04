@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../../components/ProductCard/ProductCard';
 import Button from '../../shared/Button/Button';
@@ -8,67 +8,141 @@ import Navbar from '../../shared/Navbar/Navbar';
 import { priceFormatter } from '../../shared/priceFormatter';
 import { useCart } from '../../context/CartContext';
 import { categoriasMock } from '../../data/landingMock';
-import { getCategorias, getProductos } from '../../services/api';
+import { buscarProductos, getCategorias, type OrdenBusqueda, type ResultadoBusqueda } from '../../services/api';
 import type { Categoria, ProductoConCategoria } from '../../types/database';
 
 const POR_PAGINA = 6;
+const ESPERA_PRECIO_MS = 400;
 
-const ORDENES = [
+const ORDENES: readonly { id: OrdenBusqueda; label: string }[] = [
   { id: 'relevancia', label: 'Relevancia' },
   { id: 'precio_desc', label: 'Precio: Mayor' },
   { id: 'precio_asc', label: 'Precio: Menor' },
-] as const;
-type Orden = (typeof ORDENES)[number]['id'];
+];
+type Orden = OrdenBusqueda;
 
 const tieneOferta = (p: ProductoConCategoria) =>
   Boolean(p.en_oferta) && p.precio_oferta !== null && p.precio_oferta < p.precio;
 const precioFinal = (p: ProductoConCategoria) => (tieneOferta(p) ? p.precio_oferta! : p.precio);
 
+// Mismas reglas que valida el backend: un valor inválido en la URL se ignora en vez de provocar un 400.
+const PRECIO_VALIDO = /^\d{1,8}(\.\d{1,2})?$/;
+const leerEntero = (valor: string | null) => (valor && /^[1-9]\d{0,9}$/.test(valor) ? Number(valor) : null);
+const leerPrecio = (valor: string | null) => (valor && PRECIO_VALIDO.test(valor) ? valor : '');
+
+/** Todos los filtros viven en la URL: se pueden compartir, recargar y navegar con atrás/adelante. */
+function leerFiltros(params: URLSearchParams) {
+  const orden = params.get('orden');
+  return {
+    q: (params.get('q') ?? '').trim(),
+    categoria: leerEntero(params.get('categoria')),
+    subcategoria: leerEntero(params.get('subcategoria')),
+    marcas: [
+      ...new Set(
+        (params.get('marcas') ?? '')
+          .split(',')
+          .map(leerEntero)
+          .filter((id): id is number => id !== null)
+      ),
+    ],
+    precioMin: leerPrecio(params.get('precio_min')),
+    precioMax: leerPrecio(params.get('precio_max')),
+    orden: ORDENES.find((o) => o.id === orden)?.id ?? 'relevancia',
+    pagina: leerEntero(params.get('pagina')) ?? 1,
+  };
+}
+type Filtros = ReturnType<typeof leerFiltros>;
+type CambiosUrl = Record<string, string | null>;
+type Actualizar = (cambios: CambiosUrl, opciones?: { mantenerPagina?: boolean; replace?: boolean }) => void;
+
 export default function SearchPage() {
-  const [searchParams] = useSearchParams();
-  const [productos, setProductos] = useState<ProductoConCategoria[]>([]);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [resultado, setResultado] = useState<ResultadoBusqueda | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setError(null);
-    try {
-      const [prods, cats] = await Promise.all([
-        getProductos(),
-        getCategorias().catch(() => categoriasMock),
-      ]);
-      setProductos(prods);
-      setCategorias(cats);
-    } catch (err) {
-      console.error('Error al cargar productos:', err);
-      setError('No se pudieron cargar los productos desde la base de datos.');
-    } finally {
-      setCargando(false);
-    }
+  const clave = searchParams.toString();
+  const filtros = useMemo(() => leerFiltros(new URLSearchParams(clave)), [clave]);
+
+  // Solo para nombres (título y subcategorías); los conteos vienen del backend.
+  useEffect(() => {
+    getCategorias()
+      .catch(() => categoriasMock)
+      .then(setCategorias);
   }, []);
 
   useEffect(() => {
-    cargar();
-  }, [cargar]);
+    // Cancela la petición anterior si los filtros cambian antes de que responda.
+    const controller = new AbortController();
+    setCargando(true);
+    setError(null);
+
+    buscarProductos(
+      {
+        ...filtros,
+        precioMin: filtros.precioMin ? Number(filtros.precioMin) : null,
+        precioMax: filtros.precioMax ? Number(filtros.precioMax) : null,
+        limite: POR_PAGINA,
+      },
+      { signal: controller.signal }
+    )
+      .then((r) => {
+        setResultado(r);
+        setCargando(false);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        console.error('Error al buscar productos:', err);
+        setError('No se pudieron cargar los productos desde la base de datos.');
+        setCargando(false);
+      });
+
+    return () => controller.abort();
+  }, [filtros, intento]);
+
+  const actualizar = useCallback<Actualizar>(
+    (cambios, { mantenerPagina = false, replace = false } = {}) => {
+      setSearchParams(
+        (actual) => {
+          const next = new URLSearchParams(actual);
+          for (const [clave, valor] of Object.entries(cambios)) {
+            if (valor) next.set(clave, valor);
+            else next.delete(clave);
+          }
+          // Cualquier cambio de filtro vuelve a la primera página.
+          if (!mantenerPagina) next.delete('pagina');
+          return next;
+        },
+        { replace }
+      );
+    },
+    [setSearchParams]
+  );
 
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
 
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-4 pb-12 sm:px-6 lg:px-8">
-        {cargando ? (
-          <SkeletonBusqueda />
-        ) : error ? (
+        {error ? (
           <div className="flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-8 text-center text-rose-700">
             <p className="font-medium">{error}</p>
-            <Button variant="danger" onClick={cargar}>
+            <Button variant="danger" onClick={() => setIntento((n) => n + 1)}>
               Reintentar conexión
             </Button>
           </div>
+        ) : !resultado ? (
+          <SkeletonBusqueda />
         ) : (
-          <Resultados key={searchParams.toString()} productos={productos} categorias={categorias} />
+          <Resultados
+            resultado={resultado}
+            actualizando={cargando}
+            categorias={categorias}
+            filtros={filtros}
+            actualizar={actualizar}
+          />
         )}
       </main>
 
@@ -78,113 +152,57 @@ export default function SearchPage() {
 }
 
 function Resultados({
-  productos,
+  resultado,
+  actualizando,
   categorias,
+  filtros,
+  actualizar,
 }: {
-  productos: ProductoConCategoria[];
+  resultado: ResultadoBusqueda;
+  actualizando: boolean;
   categorias: Categoria[];
+  filtros: Filtros;
+  actualizar: Actualizar;
 }) {
   const { agregar } = useCart();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [marcas, setMarcas] = useState<string[]>([]);
-  const [precioMin, setPrecioMin] = useState('');
-  const [precioMax, setPrecioMax] = useState('');
-  const [orden, setOrden] = useState<Orden>('relevancia');
-  const [pagina, setPagina] = useState(1);
-
-  const q = (searchParams.get('q') ?? '').trim();
-  const categoriaId = Number(searchParams.get('categoria')) || null;
-  const subcategoriaId = Number(searchParams.get('subcategoria')) || null;
-
-  const texto = q.toLowerCase();
-  const base = texto
-    ? productos.filter((p) =>
-        [p.titulo, p.descripcion, p.marca_nombre, p.categoria_nombre].some((v) =>
-          v?.toLowerCase().includes(texto)
-        )
-      )
-    : productos;
-
-  const enCategoria = base.filter(
-    (p) =>
-      (!categoriaId || p.id_categoria === categoriaId) &&
-      (!subcategoriaId || p.id_subcategoria === subcategoriaId)
-  );
-
-  const min = precioMin === '' ? null : Number(precioMin);
-  const max = precioMax === '' ? null : Number(precioMax);
-  const filtrados = enCategoria.filter((p) => {
-    const precio = precioFinal(p);
-    return (
-      (marcas.length === 0 || (p.marca_nombre && marcas.includes(p.marca_nombre))) &&
-      (min === null || precio >= min) &&
-      (max === null || precio <= max)
-    );
-  });
-
-  const ordenados =
-    orden === 'relevancia'
-      ? filtrados
-      : [...filtrados].sort((a, b) =>
-          orden === 'precio_asc' ? precioFinal(a) - precioFinal(b) : precioFinal(b) - precioFinal(a)
-        );
-
-  const total = ordenados.length;
-  const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  const paginaActual = Math.min(pagina, totalPaginas);
-  const inicio = (paginaActual - 1) * POR_PAGINA;
-  const visibles = ordenados.slice(inicio, inicio + POR_PAGINA);
-
-  const conteoCategorias = categorias
-    .map((c) => ({ ...c, count: base.filter((p) => p.id_categoria === c.id_categoria).length }))
-    .filter((c) => c.count > 0 || c.id_categoria === categoriaId);
-
-  const conteoMarcas = Object.entries(
-    enCategoria.reduce<Record<string, number>>((acc, p) => {
-      if (p.marca_nombre) acc[p.marca_nombre] = (acc[p.marca_nombre] ?? 0) + 1;
-      return acc;
-    }, {})
-  ).sort(([a], [b]) => a.localeCompare(b));
+  const { q, categoria: categoriaId, subcategoria: subcategoriaId, marcas, precioMin, precioMax, orden } = filtros;
+  const { items, total, pagina: paginaActual, limite, totalPaginas, facetas } = resultado;
+  const inicio = (paginaActual - 1) * limite;
 
   const subcategoria = subcategoriaId
     ? categorias.flatMap((c) => c.subcategorias ?? []).find((s) => s.id_subcategoria === subcategoriaId)
     : undefined;
   const categoria = categorias.find((c) => c.id_categoria === categoriaId);
+  // Si hay búsqueda por texto, el título la refleja aunque se active un filtro de categoría.
   const titulo = q
     ? `Resultados para “${q}”`
     : (subcategoria?.nombre ?? categoria?.nombre ?? 'Todos los productos');
 
+  // La categoría elegida se sigue mostrando (para poder desmarcarla) aunque ya no tenga resultados.
+  const opcionesCategoria =
+    categoriaId && !facetas.categorias.some((c) => c.id_categoria === categoriaId)
+      ? [...facetas.categorias, { id_categoria: categoriaId, nombre: categoria?.nombre ?? 'Categoría', count: 0 }]
+      : facetas.categorias;
+
   const cambiarCategoria = (id: number) => {
-    const next = new URLSearchParams(searchParams);
-    next.delete('subcategoria');
-    if (categoriaId === id) next.delete('categoria');
-    else next.set('categoria', String(id));
-    setSearchParams(next);
+    // Las marcas disponibles dependen de la categoría, así que su selección se reinicia.
+    actualizar({ categoria: categoriaId === id ? null : String(id), subcategoria: null, marcas: null });
   };
 
-  const alternarMarca = (marca: string) => {
-    setMarcas((actual) => (actual.includes(marca) ? actual.filter((m) => m !== marca) : [...actual, marca]));
-    setPagina(1);
+  const alternarMarca = (id: number) => {
+    const siguientes = marcas.includes(id) ? marcas.filter((m) => m !== id) : [...marcas, id];
+    actualizar({ marcas: siguientes.length ? siguientes.join(',') : null });
   };
 
   const limpiar = () => {
-    setMarcas([]);
-    setPrecioMin('');
-    setPrecioMax('');
-    setPagina(1);
-    if (categoriaId || subcategoriaId) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('categoria');
-      next.delete('subcategoria');
-      setSearchParams(next);
-    }
+    actualizar({ categoria: null, subcategoria: null, marcas: null, precio_min: null, precio_max: null });
   };
 
   const etiquetaRango =
-    min === null && max === null
+    !precioMin && !precioMax
       ? 'Todos'
-      : `${min !== null ? priceFormatter.format(min).replace('.00', '') : 'S/. 0'} – ${
-          max !== null ? priceFormatter.format(max).replace('.00', '') : 'más'
+      : `${precioMin ? priceFormatter.format(Number(precioMin)).replace('.00', '') : 'S/. 0'} – ${
+          precioMax ? priceFormatter.format(Number(precioMax)).replace('.00', '') : 'más'
         }`;
 
   return (
@@ -205,10 +223,7 @@ function Resultados({
         <div className="flex items-center justify-end py-1">
           <OrdenSelector
             valor={orden}
-            onChange={(o) => {
-              setOrden(o);
-              setPagina(1);
-            }}
+            onChange={(o) => actualizar({ orden: o === 'relevancia' ? null : o })}
           />
         </div>
       </div>
@@ -229,11 +244,11 @@ function Resultados({
             <div className="h-px w-full bg-slate-200" />
           </div>
 
-          {conteoCategorias.length > 0 && (
+          {opcionesCategoria.length > 0 && (
             <>
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="mb-1.5 text-xs font-semibold text-slate-900">Categoría</legend>
-                {conteoCategorias.map((c) => (
+                {opcionesCategoria.map((c) => (
                   <Opcion
                     key={c.id_categoria}
                     label={c.nombre}
@@ -253,40 +268,25 @@ function Resultados({
               <span className="text-xs font-semibold text-slate-900">Rango de Precio</span>
               <span className="text-[11px] font-bold tracking-[0.66px] text-brand-dark">{etiquetaRango}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <CampoPrecio
-                label="Precio mínimo"
-                placeholder="Mín"
-                value={precioMin}
-                onChange={(v) => {
-                  setPrecioMin(v);
-                  setPagina(1);
-                }}
-              />
-              <CampoPrecio
-                label="Precio máximo"
-                placeholder="Máx"
-                value={precioMax}
-                onChange={(v) => {
-                  setPrecioMax(v);
-                  setPagina(1);
-                }}
-              />
-            </div>
+            <FiltroPrecio
+              min={precioMin}
+              max={precioMax}
+              onChange={(min, max) => actualizar({ precio_min: min, precio_max: max }, { replace: true })}
+            />
           </div>
 
-          {conteoMarcas.length > 0 && (
+          {facetas.marcas.length > 0 && (
             <>
               <div className="h-px w-full bg-slate-200" />
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="mb-1.5 text-xs font-semibold text-slate-900">Marca</legend>
-                {conteoMarcas.map(([marca, count]) => (
+                {facetas.marcas.map((m) => (
                   <Opcion
-                    key={marca}
-                    label={marca}
-                    count={count}
-                    checked={marcas.includes(marca)}
-                    onChange={() => alternarMarca(marca)}
+                    key={m.id_marca}
+                    label={m.nombre}
+                    count={m.count}
+                    checked={marcas.includes(m.id_marca)}
+                    onChange={() => alternarMarca(m.id_marca)}
                   />
                 ))}
               </fieldset>
@@ -294,15 +294,18 @@ function Resultados({
           )}
         </aside>
 
-        <section className="flex min-w-0 flex-1 flex-col gap-6">
-          {visibles.length === 0 ? (
+        <section
+          aria-busy={actualizando}
+          className={`flex min-w-0 flex-1 flex-col gap-6 transition-opacity ${actualizando ? 'opacity-60' : ''}`}
+        >
+          {items.length === 0 ? (
             <div className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500">
               <Icon name="search_off" className="text-4xl! text-slate-300" />
               <p className="text-base font-medium">No encontramos productos con esos filtros.</p>
             </div>
           ) : (
             <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {visibles.map((p) => (
+              {items.map((p) => (
                 <ProductCard
                   key={p.id}
                   id={p.id}
@@ -326,7 +329,7 @@ function Resultados({
               <p className="text-[13px] leading-[1.54] font-medium text-slate-600">
                 Mostrando{' '}
                 <strong className="font-bold text-slate-900">
-                  {inicio + 1}–{inicio + visibles.length}
+                  {inicio + 1}–{inicio + items.length}
                 </strong>{' '}
                 de <strong className="font-bold text-slate-900">{total}</strong> productos
               </p>
@@ -334,7 +337,7 @@ function Resultados({
                 <button
                   type="button"
                   disabled={paginaActual === 1}
-                  onClick={() => setPagina(paginaActual - 1)}
+                  onClick={() => irAPagina(paginaActual - 1)}
                   className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400"
                 >
                   Anterior
@@ -344,7 +347,7 @@ function Resultados({
                     key={n}
                     type="button"
                     aria-current={n === paginaActual ? 'page' : undefined}
-                    onClick={() => setPagina(n)}
+                    onClick={() => irAPagina(n)}
                     className={`flex size-8 cursor-pointer items-center justify-center rounded-md text-xs ${
                       n === paginaActual
                         ? 'bg-brand font-semibold text-white'
@@ -357,7 +360,7 @@ function Resultados({
                 <button
                   type="button"
                   disabled={paginaActual === totalPaginas}
-                  onClick={() => setPagina(paginaActual + 1)}
+                  onClick={() => irAPagina(paginaActual + 1)}
                   className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 disabled:cursor-not-allowed disabled:text-slate-400"
                 >
                   Siguiente
@@ -368,6 +371,51 @@ function Resultados({
         </section>
       </div>
     </>
+  );
+
+  function irAPagina(n: number) {
+    actualizar({ pagina: n > 1 ? String(n) : null }, { mantenerPagina: true });
+  }
+}
+
+
+function FiltroPrecio({
+  min,
+  max,
+  onChange,
+}: {
+  min: string;
+  max: string;
+  onChange: (min: string | null, max: string | null) => void;
+}) {
+  const [minTexto, setMinTexto] = useState(min);
+  const [maxTexto, setMaxTexto] = useState(max);
+  const [aplicados, setAplicados] = useState({ min, max });
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+
+  if (aplicados.min !== min || aplicados.max !== max) {
+    setAplicados({ min, max });
+    setMinTexto(min);
+    setMaxTexto(max);
+  }
+
+  useEffect(() => {
+    if (minTexto === min && maxTexto === max) return;
+    const id = setTimeout(() => {
+      const limpio = (v: string) => (PRECIO_VALIDO.test(v) ? v : null);
+      onChangeRef.current(limpio(minTexto), limpio(maxTexto));
+    }, ESPERA_PRECIO_MS);
+    return () => clearTimeout(id);
+  }, [minTexto, maxTexto, min, max]);
+
+  return (
+    <div className="flex items-center gap-2">
+      <CampoPrecio label="Precio mínimo" placeholder="Mín" value={minTexto} onChange={setMinTexto} />
+      <CampoPrecio label="Precio máximo" placeholder="Máx" value={maxTexto} onChange={setMaxTexto} />
+    </div>
   );
 }
 
