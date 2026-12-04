@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import ProductCard from '../../components/ProductCard/ProductCard';
 import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
@@ -41,7 +42,7 @@ export default function SearchPage() {
       setProductos(prods);
       setCategorias(cats);
     } catch (err) {
-      console.error('Error al cargar productos desde la API:', err);
+      console.error('Error al cargar productos:', err);
       setError('No se pudieron cargar los productos desde la base de datos.');
     } finally {
       setCargando(false);
@@ -67,7 +68,6 @@ export default function SearchPage() {
             </Button>
           </div>
         ) : (
-          // La key reinicia filtros locales y página cuando cambia la URL (?q=, ?categoria=).
           <Resultados key={searchParams.toString()} productos={productos} categorias={categorias} />
         )}
       </main>
@@ -150,7 +150,9 @@ function Resultados({
     ? categorias.flatMap((c) => c.subcategorias ?? []).find((s) => s.id_subcategoria === subcategoriaId)
     : undefined;
   const categoria = categorias.find((c) => c.id_categoria === categoriaId);
-  const titulo = subcategoria?.nombre ?? categoria?.nombre ?? (q ? `Resultados para “${q}”` : 'Todos los productos');
+  const titulo = q
+    ? `Resultados para “${q}”`
+    : (subcategoria?.nombre ?? categoria?.nombre ?? 'Todos los productos');
 
   const cambiarCategoria = (id: number) => {
     const next = new URLSearchParams(searchParams);
@@ -301,7 +303,17 @@ function Resultados({
           ) : (
             <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visibles.map((p) => (
-                <TarjetaResultado key={p.id} producto={p} onAdd={() => agregar(p.id)} />
+                <ProductCard
+                  key={p.id}
+                  id={p.id}
+                  category={p.categoria_nombre ?? 'Sin categoría'}
+                  brand={p.marca_nombre}
+                  name={p.titulo}
+                  price={precioFinal(p)}
+                  originalPrice={tieneOferta(p) ? p.precio : undefined}
+                  imageUrl={p.imagen_url ?? undefined}
+                  onAdd={() => agregar(p.id)}
+                />
               ))}
             </div>
           )}
@@ -484,67 +496,6 @@ function CampoPrecio({
         className="w-full min-w-0 bg-transparent text-[13px] font-medium text-slate-900 outline-none placeholder:text-slate-400"
       />
     </label>
-  );
-}
-
-function TarjetaResultado({ producto: p, onAdd }: { producto: ProductoConCategoria; onAdd: () => void }) {
-  const [agregado, setAgregado] = useState(false);
-  const oferta = tieneOferta(p);
-
-  const handleAdd = () => {
-    onAdd();
-    setAgregado(true);
-    setTimeout(() => setAgregado(false), 1200);
-  };
-
-  return (
-    <article className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex flex-col gap-3">
-        <Link
-          to={`/producto/${p.id}`}
-          className="relative flex h-44 items-center justify-center rounded-md bg-slate-50 p-3"
-        >
-          {oferta && (
-            <span className="absolute top-2.5 left-2.5 rounded bg-rose-600 px-2 py-0.5 text-xs font-bold text-white shadow-xs">
-              -{Math.round(((p.precio - p.precio_oferta!) / p.precio) * 100)}%
-            </span>
-          )}
-          {p.imagen_url ? (
-            <img src={p.imagen_url} alt={p.titulo} className="h-32 w-full object-cover" />
-          ) : (
-            <Icon name="image" className="text-4xl! text-slate-300" />
-          )}
-        </Link>
-        <div className="flex flex-col gap-1">
-          <Link to={`/producto/${p.id}`}>
-            <h3 className="text-xl leading-[1.4] font-semibold text-slate-900 hover:underline">{p.titulo}</h3>
-          </Link>
-          {p.descripcion && (
-            <p className="line-clamp-2 text-[13px] leading-[1.54] font-medium text-slate-600">{p.descripcion}</p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2 border-t border-slate-200 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-col">
-            {oferta && (
-              <span className="text-xs text-slate-400 line-through">{priceFormatter.format(p.precio)}</span>
-            )}
-            <span className={`text-2xl leading-[1.33] font-bold ${oferta ? 'text-brand-dark' : 'text-slate-900'}`}>
-              {priceFormatter.format(precioFinal(p))}
-            </span>
-          </div>
-          <Button
-            variant={agregado ? 'success' : 'primary'}
-            icon={agregado ? 'check' : 'shopping_bag'}
-            onClick={handleAdd}
-          >
-            {agregado ? '¡Añadido!' : 'Añadir'}
-          </Button>
-        </div>
-      </div>
-    </article>
   );
 }
 

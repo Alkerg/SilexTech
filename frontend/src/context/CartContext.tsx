@@ -8,7 +8,7 @@ export interface ItemCarrito {
 interface CartContextValue {
   items: ItemCarrito[];
   totalItems: number;
-  agregar: (id_producto: number) => void;
+  agregar: (id_producto: number, cantidad?: number) => void;
 }
 
 const CLAVE = 'silextech_carrito';
@@ -28,12 +28,12 @@ function leerCarrito(): ItemCarrito[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ItemCarrito[]>(leerCarrito);
 
-  const agregar = (id_producto: number) => {
+  const agregar = (id_producto: number, cantidad = 1) => {
     setItems((actual) => {
       const existe = actual.some((i) => i.id_producto === id_producto);
       const nuevo = existe
-        ? actual.map((i) => (i.id_producto === id_producto ? { ...i, cantidad: i.cantidad + 1 } : i))
-        : [...actual, { id_producto, cantidad: 1 }];
+        ? actual.map((i) => (i.id_producto === id_producto ? { ...i, cantidad: i.cantidad + cantidad } : i))
+        : [...actual, { id_producto, cantidad }];
       sessionStorage.setItem(CLAVE, JSON.stringify(nuevo));
       return nuevo;
     });
