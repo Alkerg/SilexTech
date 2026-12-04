@@ -80,9 +80,9 @@ export default function LandingPage() {
                   Descuentos especiales por tiempo limitado
                 </p>
               </div>
-              <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600">
+{/*               <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600">
                 {productosEnOferta.length} {productosEnOferta.length === 1 ? 'oferta activa' : 'ofertas activas'}
-              </span>
+              </span> */}
             </div>
 
             <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

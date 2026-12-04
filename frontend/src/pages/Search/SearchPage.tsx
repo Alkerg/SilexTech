@@ -4,6 +4,7 @@ import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
+import { priceFormatter } from '../../shared/priceFormatter';
 import { useCart } from '../../context/CartContext';
 import { categoriasMock } from '../../data/landingMock';
 import { getCategorias, getProductos } from '../../services/api';
@@ -17,8 +18,6 @@ const ORDENES = [
   { id: 'precio_asc', label: 'Precio: Menor' },
 ] as const;
 type Orden = (typeof ORDENES)[number]['id'];
-
-const priceFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 const tieneOferta = (p: ProductoConCategoria) =>
   Boolean(p.en_oferta) && p.precio_oferta !== null && p.precio_oferta < p.precio;
@@ -182,7 +181,7 @@ function Resultados({
   const etiquetaRango =
     min === null && max === null
       ? 'Todos'
-      : `${min !== null ? priceFormatter.format(min).replace('.00', '') : '$0'} – ${
+      : `${min !== null ? priceFormatter.format(min).replace('.00', '') : 'S/. 0'} – ${
           max !== null ? priceFormatter.format(max).replace('.00', '') : 'más'
         }`;
 
@@ -473,7 +472,7 @@ function CampoPrecio({
 }) {
   return (
     <label className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 focus-within:border-brand">
-      <span className="text-xs text-slate-400">$</span>
+      <span className="text-xs text-slate-400">S/.</span>
       <input
         type="number"
         min={0}

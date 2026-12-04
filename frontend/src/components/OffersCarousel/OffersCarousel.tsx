@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import fondoOferta from '../../assets/landing/fondo-imag.jpg';
 import Icon from '../../shared/Icon/Icon';
+import { priceFormatter } from '../../shared/priceFormatter';
 import type { ProductoConCategoria } from '../../types/database';
 
 interface Oferta {
@@ -32,11 +33,6 @@ function aOferta(p: ProductoConCategoria): Oferta {
   };
 }
 
-const priceFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
 export default function OffersCarousel({ productos }: { productos: ProductoConCategoria[] }) {
   const ofertas = productos
     .filter((p) => p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio)
@@ -63,7 +59,7 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
     oferta.precioOriginal > 0 ? Math.round((ahorro / oferta.precioOriginal) * 100) : 0;
 
   return (
-    <section className="relative min-h-80 w-full overflow-hidden rounded-2xl bg-slate-950 sm:min-h-96 lg:h-115">
+    <section className="relative flex min-h-80 w-full overflow-hidden rounded-2xl bg-slate-950 sm:min-h-96 lg:h-115">
       <img
         src={oferta.imagen}
         alt=""
@@ -71,7 +67,7 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
       />
       <div className="absolute inset-0 bg-linear-to-r from-slate-950 from-0% via-slate-950/80 via-50% to-transparent to-100%" />
 
-      <div className="relative z-1 flex w-full flex-col items-start gap-4 px-6 pt-8 pb-16 sm:gap-5 sm:px-16 sm:py-10 lg:absolute lg:top-1 lg:left-0 lg:w-2xl lg:max-w-full lg:gap-6 lg:px-20 lg:py-12">
+      <div className="relative z-1 flex w-full flex-col items-start gap-4 px-6 pt-8 pb-16 sm:gap-5 sm:px-16 sm:py-10 sm:pb-14 lg:absolute lg:top-1 lg:bottom-0 lg:left-0 lg:w-2xl lg:max-w-full lg:gap-6 lg:px-20 lg:py-12 lg:pb-16">
         <div className="flex items-center gap-2">
           <span className="size-2 shrink-0 rounded-full bg-rose-600" />
           <span className="text-xs font-semibold tracking-[1.2px] text-rose-300 uppercase">
@@ -86,12 +82,12 @@ export default function OffersCarousel({ productos }: { productos: ProductoConCa
               <span className="text-brand-light">{oferta.tituloDestacado}</span>
             </Link>
           </h1>
-          <div className="w-full max-h-20 overflow-y-auto pr-3 text-sm leading-relaxed text-slate-300 sm:max-h-24 sm:text-base [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-white/40">
+          {/* <div className="w-full max-h-20 overflow-y-auto pr-3 text-sm leading-relaxed text-slate-300 sm:max-h-24 sm:text-base [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20 hover:[&::-webkit-scrollbar-thumb]:bg-white/40">
             <p>{oferta.descripcion}</p>
-          </div>
+          </div> */}
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="mt-auto flex flex-wrap items-end gap-3">
           <span className="text-2xl font-bold text-white sm:text-3xl">
             {priceFormatter.format(oferta.precio)}
           </span>

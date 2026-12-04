@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../../shared/Button/Button';
+import { priceFormatter } from '../../shared/priceFormatter';
 
 interface ProductCardProps {
   id: number;
@@ -12,11 +13,6 @@ interface ProductCardProps {
   imageUrl?: string;
   onAdd?: () => void;
 }
-
-const priceFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
 
 export default function ProductCard({
   id,
