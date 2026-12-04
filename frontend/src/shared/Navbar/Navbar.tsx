@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Button from '../Button/Button';
 import Icon from '../Icon/Icon';
-import logo from '../../assets/landing/logo.jpg';
+import logo from '../../assets/landing/logo.png';
 import avatar from '../../assets/landing/avatar.jpg';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';

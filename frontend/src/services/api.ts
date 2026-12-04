@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import apiClient from './client';
 import type { Categoria, ProductoConCategoria, Usuario } from '../types/database';
 
@@ -17,20 +18,38 @@ export const getCategorias = async (): Promise<Categoria[]> => {
   }));
 };
 
+const aNumeroONull = (valor: unknown): number | null =>
+  valor === null || valor === undefined ? null : aNumero(valor);
+
+// La API (pg) devuelve BIGINT y NUMERIC como string: se normalizan a number.
+const normalizarProducto = (p: ProductoConCategoria): ProductoConCategoria => ({
+  ...p,
+  id: aNumero(p.id),
+  id_categoria: aNumeroONull(p.id_categoria),
+  id_subcategoria: aNumeroONull(p.id_subcategoria),
+  marca_id: aNumeroONull(p.marca_id),
+  marca_nombre: p.marca_nombre ?? null,
+  precio: aNumero(p.precio),
+  en_oferta: Boolean(p.en_oferta),
+  precio_oferta: aNumeroONull(p.precio_oferta),
+});
+
 export const getProductos = async (): Promise<ProductoConCategoria[]> => {
   const { data } = await apiClient.get<ProductoConCategoria[]>('/productos');
-  return data.map((p) => ({
-    ...p,
-    id: aNumero(p.id),
-    id_categoria: p.id_categoria === null || p.id_categoria === undefined ? null : aNumero(p.id_categoria),
-    id_subcategoria:
-      p.id_subcategoria === null || p.id_subcategoria === undefined ? null : aNumero(p.id_subcategoria),
-    marca_id: p.marca_id === null || p.marca_id === undefined ? null : aNumero(p.marca_id),
-    marca_nombre: p.marca_nombre ?? null,
-    precio: aNumero(p.precio),
-    en_oferta: Boolean(p.en_oferta),
-    precio_oferta: p.precio_oferta === null || p.precio_oferta === undefined ? null : aNumero(p.precio_oferta),
-  }));
+  return data.map(normalizarProducto);
+};
+
+/** Devuelve el producto o `null` si no existe (la API responde 404 o 400). */
+export const getProductoPorId = async (id: number | string): Promise<ProductoConCategoria | null> => {
+  try {
+    const { data } = await apiClient.get<ProductoConCategoria>(`/productos/${encodeURIComponent(id)}`);
+    return normalizarProducto(data);
+  } catch (err) {
+    if (isAxiosError(err) && (err.response?.status === 404 || err.response?.status === 400)) {
+      return null;
+    }
+    throw err;
+  }
 };
 
 // --- Autenticación ---
