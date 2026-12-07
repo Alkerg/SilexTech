@@ -5,7 +5,7 @@ import Footer from '../../shared/Footer/Footer';
 import { useAuth } from '../../context/AuthContext';
 import avatar from '../../assets/landing/avatar.png';
 import OrdersTab from './OrdersTab';
-import DirectionsTab from './DirectionsTab';
+// import DirectionsTab from './DirectionsTab';
 import UserInfo from './UserInfo';
 
 type Tab = 'pedidos' | 'direcciones' | 'usuario';
