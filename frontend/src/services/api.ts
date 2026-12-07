@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 import apiClient from './client';
-import type { Categoria, ProductoConCategoria, Usuario } from '../types/database';
+import type { Categoria, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
 
 const aNumero = (valor: unknown): number => Number(valor);
 
@@ -115,6 +115,49 @@ export const getProductoPorId = async (id: number | string): Promise<ProductoCon
     }
     throw err;
   }
+};
+
+// --- Pedidos (requieren sesión) ---
+
+const normalizarPedido = (p: PedidoConItems): PedidoConItems => ({
+  ...p,
+  id_pedido: aNumero(p.id_pedido),
+  id_usuario: aNumeroONull(p.id_usuario),
+  total: aNumero(p.total),
+  articulos: (p.articulos ?? []).map((a) => ({
+    ...a,
+    id_item: aNumero(a.id_item),
+    id_pedido: aNumeroONull(a.id_pedido),
+    id_producto: aNumeroONull(a.id_producto),
+    cantidad: aNumero(a.cantidad),
+    precio_unitario: aNumero(a.precio_unitario),
+    subtotal: aNumero(a.subtotal),
+  })),
+});
+
+/** Pedidos del usuario autenticado, del más reciente al más antiguo. */
+export const getMisPedidos = async (): Promise<PedidoConItems[]> => {
+  const { data } = await apiClient.get<PedidoConItems[]>('/pedidos');
+  return data.map(normalizarPedido);
+};
+
+export const getPedido = async (id: number | string): Promise<PedidoConItems> => {
+  const { data } = await apiClient.get<PedidoConItems>(`/pedidos/${encodeURIComponent(id)}`);
+  return normalizarPedido(data);
+};
+
+export interface ItemPedidoNuevo {
+  id_producto: number;
+  cantidad: number;
+}
+
+/**
+ * Crea un pedido "pendiente". El backend calcula precios y total y descuenta stock;
+ * responde 404 si un producto no existe y 409 si falta stock.
+ */
+export const crearPedido = async (items: ItemPedidoNuevo[]): Promise<PedidoConItems> => {
+  const { data } = await apiClient.post<PedidoConItems>('/pedidos', { items });
+  return normalizarPedido(data);
 };
 
 // --- Autenticación ---

@@ -85,6 +85,16 @@ export interface PedidoItem {
   subtotal: number;
 }
 
+/** Artículo de un pedido con los datos del producto que devuelve GET /pedidos. */
+export interface PedidoItemDetalle extends PedidoItem {
+  titulo: string | null;
+  imagen_url: string | null;
+}
+
+export interface PedidoConItems extends Pedido {
+  articulos: PedidoItemDetalle[];
+}
+
 export interface Pago {
   id_pago: number;
   id_pedido: number | null;

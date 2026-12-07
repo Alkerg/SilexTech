@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import ProductCard from '../../components/ProductCard/ProductCard';
+import SkeletonDetail from '../../components/SkeletonDetail/SkeletonDetail';
 import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
@@ -87,7 +88,7 @@ export default function ProductDetailPage() {
 
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 pt-4 pb-12 sm:px-6 lg:gap-12 lg:px-8 lg:pt-6">
         {cargando ? (
-          <SkeletonDetalle />
+          <SkeletonDetail />
         ) : error ? (
           <div className="flex w-full flex-col items-center justify-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-8 text-center text-rose-700">
             <p className="font-medium">{error}</p>
@@ -306,32 +307,5 @@ function Detalle({
         </section>
       )}
     </>
-  );
-}
-
-function SkeletonDetalle() {
-  return (
-    <div className="flex animate-pulse flex-col gap-8">
-      <div className="h-4 w-56 rounded bg-slate-200" />
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 md:items-start lg:gap-8">
-        <div className="aspect-square w-full rounded-xl border border-slate-200 bg-white" />
-        <div className="flex flex-col gap-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-          <div className="flex flex-col gap-2">
-            <div className="h-4 w-24 rounded bg-slate-200" />
-            <div className="h-9 w-3/4 rounded bg-slate-200" />
-          </div>
-          <div className="flex flex-col gap-6">
-            <div className="h-10 w-40 rounded bg-slate-200" />
-            <div className="h-11 w-full rounded-md bg-slate-200" />
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-        <div className="h-6 w-32 rounded bg-slate-200" />
-        <div className="h-4 w-full rounded bg-slate-200" />
-        <div className="h-4 w-5/6 rounded bg-slate-200" />
-        <div className="h-4 w-2/3 rounded bg-slate-200" />
-      </div>
-    </div>
   );
 }

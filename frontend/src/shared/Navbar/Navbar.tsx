@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Button from '../Button/Button';
 import Icon from '../Icon/Icon';
 import logo from '../../assets/landing/logo.png';
-import avatar from '../../assets/landing/avatar.jpg';
+import avatar from '../../assets/landing/avatar.png';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { categoriasMock } from '../../data/landingMock';

@@ -3,7 +3,7 @@ import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import Footer from '../../shared/Footer/Footer';
 import { useAuth } from '../../context/AuthContext';
-import avatar from '../../assets/landing/avatar.jpg';
+import avatar from '../../assets/landing/avatar.png';
 import OrdersTab from './OrdersTab';
 import DirectionsTab from './DirectionsTab';
 import UserInfo from './UserInfo';
@@ -13,7 +13,7 @@ type Tab = 'pedidos' | 'direcciones' | 'usuario';
 
 const tabs: { id: Tab; etiqueta: string; icono: string }[] = [
   { id: 'pedidos', etiqueta: 'Pedidos', icono: 'receipt_long' },
-  { id: 'direcciones', etiqueta: 'Direcciones', icono: 'place' },
+ /*  { id: 'direcciones', etiqueta: 'Direcciones', icono: 'place' }, */
   { id: 'usuario', etiqueta: 'Información de Usuario', icono: 'person' },
 ];
 
@@ -80,7 +80,7 @@ export default function ProfilePage() {
 
         <div className="flex flex-col items-stretch gap-10">
           {tab === 'pedidos' && <OrdersTab />}
-          {tab === 'direcciones' && <DirectionsTab />}
+          {/* {tab === 'direcciones' && <DirectionsTab />} */}
           {tab === 'usuario' && (
             <UserInfo
               nombre={nombre}

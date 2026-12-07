@@ -14,7 +14,7 @@ const SELECT_PRODUCTO = `
   ${FROM_PRODUCTOS}
 `;
 
-const PRECIO_FINAL = `
+export const PRECIO_FINAL = `
   CASE
     WHEN p.en_oferta AND p.precio_oferta IS NOT NULL AND p.precio_oferta < p.precio
     THEN p.precio_oferta
