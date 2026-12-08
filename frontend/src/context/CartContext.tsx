@@ -1,10 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isAxiosError } from 'axios';
 import { useAuth } from './AuthContext';
 import * as api from '../services/api';
 import ToastStack, { type ToastItem } from '../shared/Toast/Toast';
 import type { PedidoConItems, ProductoConCategoria } from '../types/database';
 
 export type ItemCarrito = api.CartItem;
+
+export interface ErrorStockItem {
+  id_producto: number;
+  titulo: string;
+  disponible: number;
+  solicitado: number;
+}
 
 interface GuestItem {
   product_id: number;
@@ -20,6 +28,7 @@ interface CartContextValue {
   total: number;
   cargando: boolean;
   error: string | null;
+  erroresStock: ErrorStockItem[];
   agregar: (id_producto: number, cantidad?: number) => Promise<void>;
   actualizarCantidad: (id_producto: number, cantidad: number) => Promise<void>;
   eliminar: (id_producto: number) => Promise<void>;
@@ -109,6 +118,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [catalogo, setCatalogo] = useState<Map<number, ProductoConCategoria> | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [erroresStock, setErroresStock] = useState<ErrorStockItem[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextToastId = useRef(1);
   const toastTimers = useRef<Map<number, number>>(new Map());
@@ -177,10 +187,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!user) {
       setCart(CARRITO_VACIO);
       setError(null);
+      setErroresStock([]);
       return;
     }
     setCargando(true);
     setError(null);
+    setErroresStock([]);
     try {
       const pendientes = leerInvitado();
       if (pendientes.length > 0) {
@@ -247,6 +259,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
       setError(null);
+      setErroresStock([]);
       try {
         setCart(await api.updateCartItem(id_producto, cantidad));
       } catch (err) {
@@ -267,6 +280,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
       setError(null);
+      setErroresStock([]);
       try {
         setCart(await api.removeCartItem(id_producto));
       } catch (err) {
@@ -284,6 +298,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (cart.items.length === 0) return null;
 
     setError(null);
+    setErroresStock([]);
     try {
       const pedido = await api.crearPedido(
         cart.items.map((item) => ({ id_producto: item.product_id, cantidad: item.quantity }))
@@ -291,10 +306,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCart(await api.clearCart());
       return pedido;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo finalizar la compra');
+      const msg = err instanceof Error ? err.message : 'No se pudo finalizar la compra';
+      setError(msg);
+      mostrarToast(msg, 'error');
+      if (isAxiosError(err) && err.response?.status === 409 && Array.isArray(err.response.data?.productos)) {
+        setErroresStock(
+          err.response.data.productos.map((p: Record<string, unknown>) => ({
+            id_producto: Number(p.id_producto),
+            titulo: String(p.titulo ?? ''),
+            disponible: Number(p.disponible),
+            solicitado: Number(p.solicitado),
+          }))
+        );
+        // Refresca el carrito desde BD para actualizar el stock real mostrado en pantalla.
+        api.getCart().then(setCart).catch(() => {});
+      }
       return null;
     }
-  }, [user, abrirModal, cart.items]);
+  }, [user, abrirModal, cart.items, mostrarToast]);
 
   const activo = user
     ? cart
@@ -313,6 +342,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         total: activo.total,
         cargando,
         error,
+        erroresStock,
         agregar,
         actualizarCantidad,
         eliminar,

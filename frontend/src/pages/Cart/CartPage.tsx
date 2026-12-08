@@ -22,10 +22,12 @@ export default function CartPage() {
     total,
     cargando,
     error,
+    erroresStock,
     actualizarCantidad,
     eliminar,
     finalizarCompra,
   } = useCart();
+  const errorStockPorId = new Map(erroresStock.map((e) => [e.id_producto, e]));
   const [ocupadoId, setOcupadoId] = useState<number | null>(null);
   const [itemAEliminar, setItemAEliminar] = useState<ItemCarrito | null>(null);
   const [finalizando, setFinalizando] = useState(false);
@@ -95,8 +97,18 @@ export default function CartPage() {
         </div>
 
         {error && (
-          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
+          <div role="alert" className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <p className="font-semibold">{error}</p>
+            {erroresStock.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-xs text-rose-700">
+                {erroresStock.map((e) => (
+                  <li key={e.id_producto}>
+                    <span className="font-semibold">{e.titulo}</span>: solicitaste {e.solicitado}, disponible{' '}
+                    {e.disponible}.
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -134,10 +146,13 @@ export default function CartPage() {
             <section className="flex flex-col gap-3 lg:col-span-2">
               {items.map((item) => {
                 const ocupado = ocupadoId === item.product_id;
+                const falloStock = errorStockPorId.get(item.product_id);
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
+                    className={`flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                      falloStock ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-white'
+                    }`}
                   >
                     <Link
                       to={`/producto/${item.product_id}`}
@@ -163,7 +178,11 @@ export default function CartPage() {
                           <span className="text-xs text-slate-400 line-through">{precio.format(item.precio)}</span>
                         )}
                       </div>
-                      <span className="text-xs text-slate-500">Stock disponible: {item.stock}</span>
+                      <span className={`text-xs ${falloStock ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>
+                        {falloStock
+                          ? `Stock insuficiente: solo quedan ${falloStock.disponible} disponible(s)`
+                          : `Stock disponible: ${item.stock}`}
+                      </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
