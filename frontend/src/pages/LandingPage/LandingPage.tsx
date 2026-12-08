@@ -5,8 +5,8 @@ import Footer from '../../shared/Footer/Footer';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
 import Navbar from '../../shared/Navbar/Navbar';
 import { useCart } from '../../context/CartContext';
-import { getProductos } from '../../services/api';
-import type { ProductoConCategoria } from '../../types/database';
+import { getBanners, getProductos } from '../../services/api';
+import type { Banner, ProductoConCategoria } from '../../types/database';
 
 function tieneOfertaValida(p: ProductoConCategoria): boolean {
   return Boolean(p.en_oferta) && p.precio_oferta !== null && p.precio_oferta < p.precio;
@@ -15,6 +15,7 @@ function tieneOfertaValida(p: ProductoConCategoria): boolean {
 export default function LandingPage() {
   const { agregar } = useCart();
   const [productos, setProductos] = useState<ProductoConCategoria[]>([]);
+  const [banners, setBanners] = useState<Banner[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,8 +23,12 @@ export default function LandingPage() {
     setCargando(true);
     setError(null);
     try {
-      const prodsData = await getProductos();
+      const [prodsData, bannersData] = await Promise.all([
+        getProductos(),
+        getBanners().catch(() => []),
+      ]);
       setProductos(prodsData);
+      setBanners(bannersData);
     } catch (err) {
       console.error('Error al cargar productos desde la API:', err);
       setError('No se pudieron cargar los productos desde la base de datos.');
@@ -63,7 +68,7 @@ export default function LandingPage() {
         {cargando ? (
           <div className="h-80 w-full animate-pulse rounded-2xl bg-slate-200 sm:h-96 lg:h-115" />
         ) : (
-          <OffersCarousel productos={productos} />
+          <OffersCarousel banners={banners} productos={productos} />
         )}
 
         {!cargando && !error && productosEnOferta.length > 0 && (

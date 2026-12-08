@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 import apiClient from './client';
-import type { Categoria, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
+import type { Banner, Categoria, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
 
 const aNumero = (valor: unknown): number => Number(valor);
 
@@ -38,6 +38,16 @@ const normalizarProducto = (p: ProductoConCategoria): ProductoConCategoria => ({
 export const getProductos = async (): Promise<ProductoConCategoria[]> => {
   const { data } = await apiClient.get<ProductoConCategoria[]>('/productos');
   return data.map(normalizarProducto);
+};
+
+export const getBanners = async (): Promise<Banner[]> => {
+  const { data } = await apiClient.get<Banner[]>('/banners');
+  return data.map((b) => ({
+    ...b,
+    id: aNumero(b.id),
+    orden: aNumero(b.orden),
+    activo: Boolean(b.activo),
+  }));
 };
 
 export type OrdenBusqueda = 'relevancia' | 'precio_asc' | 'precio_desc';

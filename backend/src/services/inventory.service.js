@@ -28,3 +28,48 @@ export async function validarStock(productId, cantidadSolicitada, client = db) {
 
   return stock;
 }
+
+/**
+ * Consulta la disponibilidad de varios productos a la vez en una sola query.
+ * Acepta ítems con `{ product_id, quantity }` o `{ id_producto, cantidad }`.
+ */
+export async function consultarDisponibilidad(items, client = db) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { disponible: true, items: [], faltantes: [], inexistentes: [] };
+  }
+
+  const normalizados = items.map((item) => ({
+    product_id: String(item.product_id ?? item.id_producto),
+    solicitado: Number(item.quantity ?? item.cantidad ?? 1),
+  }));
+  const ids = [...new Set(normalizados.map((i) => i.product_id))];
+
+  const { rows } = await client.query(
+    'SELECT id, titulo, stock FROM productos WHERE id = ANY($1::bigint[]) ORDER BY id',
+    [ids]
+  );
+  const porId = new Map(rows.map((p) => [String(p.id), p]));
+
+  const inexistentes = [];
+  const faltantes = [];
+  const detalle = normalizados.map(({ product_id, solicitado }) => {
+    const prod = porId.get(product_id);
+    if (!prod) {
+      inexistentes.push(Number(product_id));
+      return { product_id: Number(product_id), titulo: null, solicitado, stock_disponible: 0, disponible: false };
+    }
+    const stock = Number(prod.stock);
+    const alcanza = stock >= solicitado;
+    if (!alcanza) {
+      faltantes.push({ product_id: Number(product_id), titulo: prod.titulo, solicitado, stock_disponible: stock });
+    }
+    return { product_id: Number(product_id), titulo: prod.titulo, solicitado, stock_disponible: stock, disponible: alcanza };
+  });
+
+  return {
+    disponible: inexistentes.length === 0 && faltantes.length === 0,
+    items: detalle,
+    faltantes,
+    inexistentes,
+  };
+}
