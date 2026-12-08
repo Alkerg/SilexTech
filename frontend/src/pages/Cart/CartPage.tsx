@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
@@ -12,7 +11,6 @@ import type { PedidoConItems } from '../../types/database';
 const precio = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 export default function CartPage() {
-  const { user, abrirModal } = useAuth();
   const {
     items,
     totalItems,
@@ -100,15 +98,7 @@ export default function CartPage() {
           </div>
         )}
 
-        {!user ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-white p-12 text-center">
-            <Icon name="shopping_cart" className="text-5xl! text-slate-300" />
-            <p className="text-base font-medium text-slate-700">Inicia sesión para ver y guardar tu carrito.</p>
-            <Button icon="login" onClick={() => abrirModal('login')}>
-              Iniciar sesión
-            </Button>
-          </div>
-        ) : cargando ? (
+        {cargando ? (
           <div className="flex items-center justify-center py-16">
             <Spinner size="lg" />
           </div>

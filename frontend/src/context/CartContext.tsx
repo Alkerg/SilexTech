@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import * as api from '../services/api';
-import type { PedidoConItems } from '../types/database';
+import type { PedidoConItems, ProductoConCategoria } from '../types/database';
 
 export type ItemCarrito = api.CartItem;
 
@@ -27,13 +27,18 @@ interface CartContextValue {
 }
 
 const CLAVE_INVITADO = 'silextech_guest_cart';
+// shortcut: defaults espejo de backend/src/config/env.js hasta exponer endpoint público de config de envío
+const TARIFA_ENVIO_INVITADO = 9.99;
+const ENVIO_GRATIS_DESDE_INVITADO = 100;
+
+const redondear = (n: number) => Math.round(n * 100) / 100;
 
 const CARRITO_VACIO: api.CartResponse = {
   items: [],
   total_items: 0,
   subtotal: 0,
   envio: 0,
-  envio_gratis_desde: 100,
+  envio_gratis_desde: ENVIO_GRATIS_DESDE_INVITADO,
   total: 0,
 };
 
@@ -42,7 +47,9 @@ function leerInvitado(): GuestItem[] {
     const raw = localStorage.getItem(CLAVE_INVITADO);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed)
-      ? parsed.filter((i) => Number.isInteger(i?.product_id) && i.product_id > 0 && Number.isInteger(i?.quantity) && i.quantity > 0)
+      ? parsed.filter(
+          (i) => Number.isInteger(i?.product_id) && i.product_id > 0 && Number.isInteger(i?.quantity) && i.quantity > 0
+        )
       : [];
   } catch {
     return [];
@@ -54,14 +61,71 @@ function guardarInvitado(items: GuestItem[]) {
   else localStorage.setItem(CLAVE_INVITADO, JSON.stringify(items));
 }
 
+function construirCarritoInvitado(guestItems: GuestItem[], catalogo: Map<number, ProductoConCategoria>): api.CartResponse {
+  const items: ItemCarrito[] = [];
+  for (const g of guestItems) {
+    const prod = catalogo.get(g.product_id);
+    if (!prod) continue;
+    const en_oferta = Boolean(prod.en_oferta) && prod.precio_oferta !== null && prod.precio_oferta < prod.precio;
+    const precio_actual = en_oferta ? prod.precio_oferta! : prod.precio;
+    const stock = prod.stock ?? 99;
+    const quantity = Math.min(g.quantity, Math.max(stock, 1), 99);
+    items.push({
+      id: g.product_id,
+      product_id: g.product_id,
+      titulo: prod.titulo,
+      imagen_url: prod.imagen_url,
+      quantity,
+      stock,
+      precio: prod.precio,
+      en_oferta,
+      precio_oferta: prod.precio_oferta,
+      precio_actual,
+      subtotal: redondear(precio_actual * quantity),
+    });
+  }
+
+  const total_items = items.reduce((acc, i) => acc + i.quantity, 0);
+  const subtotal = redondear(items.reduce((acc, i) => acc + i.subtotal, 0));
+  const envio = subtotal <= 0 || subtotal >= ENVIO_GRATIS_DESDE_INVITADO ? 0 : TARIFA_ENVIO_INVITADO;
+  return {
+    items,
+    total_items,
+    subtotal,
+    envio,
+    envio_gratis_desde: ENVIO_GRATIS_DESDE_INVITADO,
+    total: redondear(subtotal + envio),
+  };
+}
+
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, abrirModal } = useAuth();
   const [cart, setCart] = useState<api.CartResponse>(CARRITO_VACIO);
   const [guestItems, setGuestItems] = useState<GuestItem[]>(leerInvitado);
+  const [catalogo, setCatalogo] = useState<Map<number, ProductoConCategoria> | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Hidrata precios y stock reales desde Postgres para el carrito de invitado.
+  useEffect(() => {
+    if (user || guestItems.length === 0 || catalogo !== null) return;
+    let activo = true;
+    setCargando(true);
+    api
+      .getProductos()
+      .then((prods) => {
+        if (activo) setCatalogo(new Map(prods.map((p) => [p.id, p])));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [user, guestItems.length, catalogo]);
 
   const recargar = useCallback(async () => {
     if (!user) {
@@ -96,12 +160,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     async (id_producto: number, cantidad = 1) => {
       if (!user) {
         setGuestItems((actual) => {
+          const stock = catalogo?.get(id_producto)?.stock;
+          const limite = stock !== undefined ? Math.min(stock, 99) : 99;
           const existe = actual.some((i) => i.product_id === id_producto);
           const siguiente = existe
             ? actual.map((i) =>
-                i.product_id === id_producto ? { ...i, quantity: Math.min(i.quantity + cantidad, 99) } : i
+                i.product_id === id_producto ? { ...i, quantity: Math.min(i.quantity + cantidad, limite) } : i
               )
-            : [...actual, { product_id: id_producto, quantity: Math.min(cantidad, 99) }];
+            : [...actual, { product_id: id_producto, quantity: Math.min(cantidad, limite) }];
           guardarInvitado(siguiente);
           return siguiente;
         });
@@ -114,26 +180,51 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setError(err instanceof Error ? err.message : 'No se pudo agregar el producto al carrito');
       }
     },
-    [user]
+    [user, catalogo]
   );
 
-  const actualizarCantidad = useCallback(async (id_producto: number, cantidad: number) => {
-    setError(null);
-    try {
-      setCart(await api.updateCartItem(id_producto, cantidad));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo actualizar la cantidad');
-    }
-  }, []);
+  const actualizarCantidad = useCallback(
+    async (id_producto: number, cantidad: number) => {
+      if (!user) {
+        setGuestItems((actual) => {
+          const stock = catalogo?.get(id_producto)?.stock;
+          const limite = stock !== undefined ? Math.min(stock, 99) : 99;
+          const clamped = Math.max(1, Math.min(cantidad, limite));
+          const siguiente = actual.map((i) => (i.product_id === id_producto ? { ...i, quantity: clamped } : i));
+          guardarInvitado(siguiente);
+          return siguiente;
+        });
+        return;
+      }
+      setError(null);
+      try {
+        setCart(await api.updateCartItem(id_producto, cantidad));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo actualizar la cantidad');
+      }
+    },
+    [user, catalogo]
+  );
 
-  const eliminar = useCallback(async (id_producto: number) => {
-    setError(null);
-    try {
-      setCart(await api.removeCartItem(id_producto));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar el producto');
-    }
-  }, []);
+  const eliminar = useCallback(
+    async (id_producto: number) => {
+      if (!user) {
+        setGuestItems((actual) => {
+          const siguiente = actual.filter((i) => i.product_id !== id_producto);
+          guardarInvitado(siguiente);
+          return siguiente;
+        });
+        return;
+      }
+      setError(null);
+      try {
+        setCart(await api.removeCartItem(id_producto));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo eliminar el producto');
+      }
+    },
+    [user]
+  );
 
   const finalizarCompra = useCallback(async (): Promise<PedidoConItems | null> => {
     if (!user) {
@@ -155,17 +246,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [user, abrirModal, cart.items]);
 
-  const totalItems = user ? cart.total_items : guestItems.reduce((acc, i) => acc + i.quantity, 0);
+  const activo = user
+    ? cart
+    : catalogo
+      ? construirCarritoInvitado(guestItems, catalogo)
+      : { ...CARRITO_VACIO, total_items: guestItems.reduce((acc, i) => acc + i.quantity, 0) };
 
   return (
     <CartContext.Provider
       value={{
-        items: cart.items,
-        totalItems,
-        subtotal: cart.subtotal,
-        envio: cart.envio,
-        envioGratisDesde: cart.envio_gratis_desde,
-        total: cart.total,
+        items: activo.items,
+        totalItems: activo.total_items,
+        subtotal: activo.subtotal,
+        envio: activo.envio,
+        envioGratisDesde: activo.envio_gratis_desde,
+        total: activo.total,
         cargando,
         error,
         agregar,

@@ -32,6 +32,7 @@ const normalizarProducto = (p: ProductoConCategoria): ProductoConCategoria => ({
   precio: aNumero(p.precio),
   en_oferta: Boolean(p.en_oferta),
   precio_oferta: aNumeroONull(p.precio_oferta),
+  stock: p.stock === undefined || p.stock === null ? undefined : aNumero(p.stock),
 });
 
 export const getProductos = async (): Promise<ProductoConCategoria[]> => {
