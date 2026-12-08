@@ -25,12 +25,15 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
   const [productos, setProductos] = useState<ProductoConCategoria[]>(productosCache ?? []);
   const [menu, setMenu] = useState<Menu>(null);
   const [busqueda, setBusqueda] = useState(queryUrl);
+  const [busquedaMobileAbierta, setBusquedaMobileAbierta] = useState(Boolean(queryUrl));
   const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
   const [indiceActivo, setIndiceActivo] = useState(-1);
   const contenedor = useRef<HTMLElement>(null);
+  const inputBusqueda = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setBusqueda(queryUrl);
+    if (queryUrl) setBusquedaMobileAbierta(true);
   }, [queryUrl]);
 
   useEffect(() => {
@@ -132,10 +135,15 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
     } else if (e.key === 'Enter' && activo >= 0) {
       e.preventDefault();
       seleccionarSugerencia(sugerencias[activo]);
-    } else if (e.key === 'Escape' && mostrarSugerencias) {
-      e.preventDefault();
-      setSugerenciasAbiertas(false);
-      setIndiceActivo(-1);
+    } else if (e.key === 'Escape') {
+      if (mostrarSugerencias) {
+        e.preventDefault();
+        setSugerenciasAbiertas(false);
+        setIndiceActivo(-1);
+      } else if (busquedaMobileAbierta) {
+        e.preventDefault();
+        setBusquedaMobileAbierta(false);
+      }
     }
   };
 
@@ -204,6 +212,7 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
       </div>
 
       <form
+        id="navbar-search-form"
         role="search"
         onSubmit={buscar}
         onBlur={(e) => {
@@ -212,12 +221,15 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
             setIndiceActivo(-1);
           }
         }}
-        className="relative order-last flex w-full items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2 md:order-none md:w-auto md:flex-1"
+        className={`relative order-last w-full items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2 md:order-none md:flex md:w-auto md:flex-1 ${
+          busquedaMobileAbierta ? 'flex' : 'hidden'
+        }`}
       >
         <button type="submit" aria-label="Buscar" className="flex cursor-pointer items-center text-slate-400 hover:text-brand">
           <Icon name="search" className="text-xl!" />
         </button>
         <input
+          ref={inputBusqueda}
           type="search"
           role="combobox"
           aria-label="Buscar productos"
@@ -267,6 +279,23 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
       </form>
 
       <div className="relative flex items-center gap-3 sm:gap-5">
+        <button
+          type="button"
+          aria-label={busquedaMobileAbierta ? 'Cerrar búsqueda' : 'Abrir búsqueda'}
+          aria-expanded={busquedaMobileAbierta}
+          aria-controls="navbar-search-form"
+          onClick={() => {
+            setMenu(null);
+            setBusquedaMobileAbierta((abierta) => {
+              if (!abierta) requestAnimationFrame(() => inputBusqueda.current?.focus());
+              return !abierta;
+            });
+          }}
+          className="flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-700 hover:bg-slate-100 md:hidden"
+        >
+          <Icon name={busquedaMobileAbierta ? 'close' : 'search'} className="text-xl!" />
+        </button>
+
         <Link to="/carrito" aria-label="Carrito" className="relative size-6">
           <Icon name="shopping_cart" className="absolute top-0 left-0 text-slate-700" />
           <span className="absolute -top-1 left-3.5 flex size-4 items-center justify-center rounded-full bg-slate-900 text-[10px] leading-[1.2] font-bold text-white">
