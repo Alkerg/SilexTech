@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useCart, type ItemCarrito } from '../../context/CartContext';
 import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
@@ -11,6 +12,7 @@ import type { PedidoConItems } from '../../types/database';
 const precio = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 export default function CartPage() {
+  const { user, abrirModal } = useAuth();
   const {
     items,
     totalItems,
@@ -60,6 +62,10 @@ export default function CartPage() {
   };
 
   const comprar = async () => {
+    if (!user) {
+      abrirModal('login');
+      return;
+    }
     setFinalizando(true);
     try {
       const pedido = await finalizarCompra();
@@ -227,14 +233,19 @@ export default function CartPage() {
                 <span>{precio.format(total)}</span>
               </div>
               <Button
-                icon="shopping_bag"
+                icon="payments"
                 loading={finalizando}
                 disabled={ocupadoId !== null}
                 onClick={comprar}
                 className="w-full"
               >
-                Finalizar compra
+                Pagar
               </Button>
+              {!user && (
+                <p className="text-center text-xs text-slate-500">
+                  Inicia sesión para completar el pago.
+                </p>
+              )}
             </aside>
           </div>
         )}
