@@ -141,3 +141,35 @@ export async function descontarStock(items, client) {
     if (transaccionPropia) conn.release();
   }
 }
+
+/**
+ * Suma `cantidad` unidades al stock de un producto.
+ * Lanza InventoryError 400 si los parámetros son inválidos y 404 si el producto no existe.
+ */
+export async function reponerStock(productId, cantidad, client = db) {
+  const id = Number(productId);
+  const unidades = Number(cantidad);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new InventoryError(400, 'El id del producto debe ser un entero positivo');
+  }
+  if (!Number.isSafeInteger(unidades) || unidades <= 0) {
+    throw new InventoryError(400, 'La cantidad a reponer debe ser un entero positivo');
+  }
+
+  const { rows } = await client.query(
+    `UPDATE productos
+     SET stock = stock + $2
+     WHERE id = $1
+     RETURNING id, titulo, stock`,
+    [id, unidades]
+  );
+  if (rows.length === 0) {
+    throw new InventoryError(404, 'Producto no encontrado');
+  }
+
+  return {
+    id: Number(rows[0].id),
+    titulo: rows[0].titulo,
+    stock: Number(rows[0].stock),
+  };
+}

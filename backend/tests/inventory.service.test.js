@@ -4,6 +4,7 @@ import {
   consultarDisponibilidad,
   descontarStock,
   InventoryError,
+  reponerStock,
   validarStock,
 } from '../src/services/inventory.service.js';
 
@@ -133,6 +134,35 @@ describe('inventory.service.descontarStock', () => {
     const client = { query: async () => ({ rows: [] }) };
     await assert.rejects(
       () => descontarStock([{ product_id: 999, quantity: 1 }], client),
+      (err) => err instanceof InventoryError && err.status === 404
+    );
+  });
+});
+
+describe('inventory.service.reponerStock', () => {
+  it('suma unidades al stock del producto y devuelve el nuevo total', async () => {
+    const client = {
+      query: async (sql, params) => {
+        assert.match(sql, /SET stock = stock \+ \$2/i);
+        assert.deepEqual(params, [3, 5]);
+        return { rows: [{ id: '3', titulo: 'Monitor', stock: 9 }] };
+      },
+    };
+    assert.deepEqual(await reponerStock(3, 5, client), { id: 3, titulo: 'Monitor', stock: 9 });
+  });
+
+  it('rechaza con 400 parámetros inválidos y con 404 si el producto no existe', async () => {
+    const client = { query: async () => ({ rows: [] }) };
+    await assert.rejects(
+      () => reponerStock('abc', 5, client),
+      (err) => err instanceof InventoryError && err.status === 400
+    );
+    await assert.rejects(
+      () => reponerStock(3, 0, client),
+      (err) => err instanceof InventoryError && err.status === 400
+    );
+    await assert.rejects(
+      () => reponerStock(999, 5, client),
       (err) => err instanceof InventoryError && err.status === 404
     );
   });
