@@ -1,5 +1,6 @@
 import db from '../config/db.js';
 import { calcularEnvio, shippingConfig } from '../config/env.js';
+import { validarStock } from './inventory.service.js';
 import { PRECIO_FINAL } from './product.service.js';
 
 export const CANTIDAD_MAXIMA = 99;
@@ -78,14 +79,6 @@ export async function agregarItem(userId, productId, quantity = 1) {
   try {
     await client.query('BEGIN');
 
-    const { rows: productos } = await client.query(
-      'SELECT id, stock FROM productos WHERE id = $1',
-      [productId]
-    );
-    if (productos.length === 0) {
-      throw new CartError(404, 'Producto no encontrado');
-    }
-
     const { rows: carts } = await client.query(
       `INSERT INTO carts (user_id)
        VALUES ($1)
@@ -100,16 +93,12 @@ export async function agregarItem(userId, productId, quantity = 1) {
       [cartId, productId]
     );
     const nuevaCantidad = (existentes[0] ? Number(existentes[0].quantity) : 0) + quantity;
-    const stock = Number(productos[0].stock);
 
     if (nuevaCantidad > CANTIDAD_MAXIMA) {
       throw new CartError(400, `No se pueden agregar más de ${CANTIDAD_MAXIMA} unidades de un mismo producto`);
     }
-    if (nuevaCantidad > stock) {
-      throw new CartError(409, 'Stock insuficiente para el producto solicitado', {
-        stock_disponible: stock,
-      });
-    }
+
+    await validarStock(productId, nuevaCantidad, client);
 
     await client.query(
       `INSERT INTO cart_items (cart_id, product_id, quantity)
@@ -136,10 +125,9 @@ export async function actualizarCantidad(userId, productId, quantity) {
     await client.query('BEGIN');
 
     const { rows } = await client.query(
-      `SELECT ci.id, p.stock
+      `SELECT ci.id
        FROM carts c
        JOIN cart_items ci ON ci.cart_id = c.id
-       JOIN productos p ON p.id = ci.product_id
        WHERE c.user_id = $1 AND ci.product_id = $2
        FOR UPDATE OF ci`,
       [userId, productId]
@@ -148,12 +136,7 @@ export async function actualizarCantidad(userId, productId, quantity) {
       throw new CartError(404, 'Producto no encontrado en el carrito');
     }
 
-    const stock = Number(rows[0].stock);
-    if (quantity > stock) {
-      throw new CartError(409, 'Stock insuficiente para el producto solicitado', {
-        stock_disponible: stock,
-      });
-    }
+    await validarStock(productId, quantity, client);
 
     await client.query(
       'UPDATE cart_items SET quantity = $1, updated_at = NOW() WHERE id = $2',

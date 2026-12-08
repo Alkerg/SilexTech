@@ -18,8 +18,11 @@ function clienteFalso({ item, filasFinales = [] }) {
     query: async (sql, params) => {
       consultas.push({ sql, params });
       if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)) return { rows: [] };
-      if (/SELECT ci\.id, p\.stock/.test(sql)) {
-        return { rows: item ? [item] : [] };
+      if (/SELECT ci\.id/.test(sql)) {
+        return { rows: item ? [{ id: item.id }] : [] };
+      }
+      if (/SELECT id, stock FROM productos/.test(sql)) {
+        return { rows: item ? [{ id: params[0], stock: item.stock }] : [] };
       }
       if (/UPDATE cart_items/.test(sql)) {
         return { rows: [] };

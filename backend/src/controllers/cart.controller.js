@@ -1,4 +1,5 @@
 import * as cartService from '../services/cart.service.js';
+import { InventoryError } from '../services/inventory.service.js';
 
 const ENTERO_POSITIVO = /^[1-9]\d*$/;
 
@@ -6,11 +7,18 @@ const esIdValido = (valor) =>
   (typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0) ||
   (typeof valor === 'string' && ENTERO_POSITIVO.test(valor) && valor.length <= 18);
 
+const manejarError = (error, res, next) => {
+  if (error instanceof cartService.CartError || error instanceof InventoryError) {
+    return res.status(error.status).json({ error: error.message, ...error.detalles });
+  }
+  return next(error);
+};
+
 export async function getCart(req, res, next) {
   try {
     res.json(await cartService.obtenerPorUsuario(req.user.id_usuario));
   } catch (error) {
-    next(error);
+    manejarError(error, res, next);
   }
 }
 
@@ -29,10 +37,7 @@ export async function addItem(req, res, next) {
     const carrito = await cartService.agregarItem(req.user.id_usuario, String(product_id), quantity);
     res.status(201).json(carrito);
   } catch (error) {
-    if (error instanceof cartService.CartError) {
-      return res.status(error.status).json({ error: error.message, ...error.detalles });
-    }
-    next(error);
+    manejarError(error, res, next);
   }
 }
 
@@ -52,10 +57,7 @@ export async function updateItemQuantity(req, res, next) {
     const carrito = await cartService.actualizarCantidad(req.user.id_usuario, productId, quantity);
     res.json(carrito);
   } catch (error) {
-    if (error instanceof cartService.CartError) {
-      return res.status(error.status).json({ error: error.message, ...error.detalles });
-    }
-    next(error);
+    manejarError(error, res, next);
   }
 }
 
@@ -69,9 +71,6 @@ export async function removeItem(req, res, next) {
     const carrito = await cartService.eliminarItem(req.user.id_usuario, productId);
     res.json(carrito);
   } catch (error) {
-    if (error instanceof cartService.CartError) {
-      return res.status(error.status).json({ error: error.message, ...error.detalles });
-    }
-    next(error);
+    manejarError(error, res, next);
   }
 }
