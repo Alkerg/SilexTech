@@ -263,6 +263,30 @@ export const removeCartItem = async (productId: number): Promise<CartResponse> =
   return data;
 };
 
+export interface ShippingConfig {
+  flatRate: number;
+  freeFrom: number;
+}
+
+export interface CartMergeAdjustment {
+  product_id: number;
+  motivo: 'sin_stock' | 'ajustado_stock';
+  solicitado: number;
+  aplicado: number;
+}
+
+export interface CartMergeResponse extends CartResponse {
+  ajustes?: CartMergeAdjustment[];
+}
+
+export const getShippingConfig = async (): Promise<ShippingConfig> => {
+  const { data } = await apiClient.get<ShippingConfig>('/cart/config');
+  return {
+    flatRate: aNumero(data.flatRate),
+    freeFrom: aNumero(data.freeFrom),
+  };
+};
+
 export const clearCart = async (): Promise<CartResponse> => {
   const { data } = await apiClient.delete<CartResponse>('/cart');
   return data;
@@ -270,7 +294,7 @@ export const clearCart = async (): Promise<CartResponse> => {
 
 export const mergeCart = async (
   items: { product_id: number; quantity: number }[]
-): Promise<CartResponse> => {
-  const { data } = await apiClient.post<CartResponse>('/cart/merge', { items });
+): Promise<CartMergeResponse> => {
+  const { data } = await apiClient.post<CartMergeResponse>('/cart/merge', { items });
   return data;
 };

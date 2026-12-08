@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { calcularEnvio } from '../config/env.js';
+import { redondearMoneda } from './pricing.service.js';
 import { PRECIO_FINAL } from './product.service.js';
 
 export class PedidoError extends Error {
@@ -126,11 +128,23 @@ export async function crear(idUsuario, items) {
       [ids, cantidades]
     );
 
-    await client.query(
-      `UPDATE pedidos
-       SET total = (SELECT COALESCE(SUM(subtotal), 0) FROM pedido_item WHERE id_pedido = $1)
-       WHERE id_pedido = $1`,
+    const {
+      rows: [{ subtotal: subtotalRaw } = { subtotal: 0 }],
+    } = await client.query(
+      'SELECT COALESCE(SUM(subtotal), 0) AS subtotal FROM pedido_item WHERE id_pedido = $1',
       [idPedido]
+    );
+    const subtotal = redondearMoneda(Number(subtotalRaw));
+    const total = redondearMoneda(subtotal + calcularEnvio(subtotal));
+
+    await client.query('UPDATE pedidos SET total = $1 WHERE id_pedido = $2', [total, idPedido]);
+
+    // Vacía el carrito del usuario en la misma transacción para evitar pedidos duplicados.
+    await client.query(
+      `DELETE FROM cart_items ci
+       USING carts c
+       WHERE ci.cart_id = c.id AND c.user_id = $1`,
+      [idUsuario]
     );
 
     const pedido = await getById(idPedido, idUsuario, client);

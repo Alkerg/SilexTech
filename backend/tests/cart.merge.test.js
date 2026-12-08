@@ -144,6 +144,15 @@ describe('POST /api/cart/merge', () => {
     const body = await res.json();
     assert.equal(body.total_items, 7);
     assert.equal(body.subtotal, 410);
+    assert.equal(body.ajustes.length, 3);
+    assert.deepEqual(
+      body.ajustes.map((a) => [a.product_id, a.motivo, a.aplicado]),
+      [
+        [7, 'ajustado_stock', 5],
+        [9, 'sin_stock', 0],
+        [999, 'sin_stock', 0],
+      ]
+    );
     assert.equal(client.released, true);
 
     const upsert = client.consultas.find((c) => /INSERT INTO cart_items/.test(c.sql));

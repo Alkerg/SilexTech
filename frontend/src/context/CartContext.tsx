@@ -38,20 +38,18 @@ interface CartContextValue {
 
 const CLAVE_INVITADO = 'silextech_guest_cart';
 const MAX_TOASTS = 4;
-// shortcut: defaults espejo de backend/src/config/env.js hasta exponer endpoint público de config de envío
-const TARIFA_ENVIO_INVITADO = 9.99;
-const ENVIO_GRATIS_DESDE_INVITADO = 100;
+const SHIPPING_DEFAULT: api.ShippingConfig = { flatRate: 9.99, freeFrom: 100 };
 
 const redondear = (n: number) => Math.round(n * 100) / 100;
 
-const CARRITO_VACIO: api.CartResponse = {
+const carritoVacio = (freeFrom = SHIPPING_DEFAULT.freeFrom): api.CartResponse => ({
   items: [],
   total_items: 0,
   subtotal: 0,
   envio: 0,
-  envio_gratis_desde: ENVIO_GRATIS_DESDE_INVITADO,
+  envio_gratis_desde: freeFrom,
   total: 0,
-};
+});
 
 function leerInvitado(): GuestItem[] {
   try {
@@ -72,7 +70,11 @@ function guardarInvitado(items: GuestItem[]) {
   else localStorage.setItem(CLAVE_INVITADO, JSON.stringify(items));
 }
 
-function construirCarritoInvitado(guestItems: GuestItem[], catalogo: Map<number, ProductoConCategoria>): api.CartResponse {
+function construirCarritoInvitado(
+  guestItems: GuestItem[],
+  catalogo: Map<number, ProductoConCategoria>,
+  shipping: api.ShippingConfig
+): api.CartResponse {
   const items: ItemCarrito[] = [];
   for (const g of guestItems) {
     const prod = catalogo.get(g.product_id);
@@ -98,13 +100,13 @@ function construirCarritoInvitado(guestItems: GuestItem[], catalogo: Map<number,
 
   const total_items = items.reduce((acc, i) => acc + i.quantity, 0);
   const subtotal = redondear(items.reduce((acc, i) => acc + i.subtotal, 0));
-  const envio = subtotal <= 0 || subtotal >= ENVIO_GRATIS_DESDE_INVITADO ? 0 : TARIFA_ENVIO_INVITADO;
+  const envio = subtotal <= 0 || subtotal >= shipping.freeFrom ? 0 : shipping.flatRate;
   return {
     items,
     total_items,
     subtotal,
     envio,
-    envio_gratis_desde: ENVIO_GRATIS_DESDE_INVITADO,
+    envio_gratis_desde: shipping.freeFrom,
     total: redondear(subtotal + envio),
   };
 }
@@ -113,7 +115,8 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, abrirModal } = useAuth();
-  const [cart, setCart] = useState<api.CartResponse>(CARRITO_VACIO);
+  const [shipping, setShipping] = useState<api.ShippingConfig>(SHIPPING_DEFAULT);
+  const [cart, setCart] = useState<api.CartResponse>(() => carritoVacio());
   const [guestItems, setGuestItems] = useState<GuestItem[]>(leerInvitado);
   const [catalogo, setCatalogo] = useState<Map<number, ProductoConCategoria> | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -122,6 +125,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextToastId = useRef(1);
   const toastTimers = useRef<Map<number, number>>(new Map());
+
+  useEffect(() => {
+    let activo = true;
+    api
+      .getShippingConfig()
+      .then((cfg) => {
+        if (activo) setShipping(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const cerrarToast = useCallback((id: number) => {
     const timer = toastTimers.current.get(id);
@@ -185,7 +201,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const recargar = useCallback(async () => {
     if (!user) {
-      setCart(CARRITO_VACIO);
+      setCart(carritoVacio(shipping.freeFrom));
       setError(null);
       setErroresStock([]);
       return;
@@ -200,6 +216,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         guardarInvitado([]);
         setGuestItems([]);
         setCart(fusionado);
+        if (fusionado.ajustes && fusionado.ajustes.length > 0) {
+          mostrarToast('Algunos productos de tu carrito se ajustaron según el stock disponible.', 'error');
+        }
       } else {
         setCart(await api.getCart());
       }
@@ -208,7 +227,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } finally {
       setCargando(false);
     }
-  }, [user]);
+  }, [user, shipping.freeFrom, mostrarToast]);
 
   useEffect(() => {
     void recargar();
@@ -303,7 +322,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const pedido = await api.crearPedido(
         cart.items.map((item) => ({ id_producto: item.product_id, cantidad: item.quantity }))
       );
-      setCart(await api.clearCart());
+      setCart(carritoVacio(shipping.freeFrom));
       return pedido;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo finalizar la compra';
@@ -323,13 +342,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return null;
     }
-  }, [user, abrirModal, cart.items, mostrarToast]);
+  }, [user, abrirModal, cart.items, mostrarToast, shipping.freeFrom]);
 
   const activo = user
     ? cart
     : catalogo
-      ? construirCarritoInvitado(guestItems, catalogo)
-      : { ...CARRITO_VACIO, total_items: guestItems.reduce((acc, i) => acc + i.quantity, 0) };
+      ? construirCarritoInvitado(guestItems, catalogo, shipping)
+      : { ...carritoVacio(shipping.freeFrom), total_items: guestItems.reduce((acc, i) => acc + i.quantity, 0) };
 
   return (
     <CartContext.Provider

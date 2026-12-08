@@ -1,9 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import fondoOferta from '../../assets/landing/fondo-imag.jpg';
 import Icon from '../../shared/Icon/Icon';
 import { priceFormatter } from '../../shared/priceFormatter';
 import type { Banner, ProductoConCategoria } from '../../types/database';
+
+function EnlaceSlide({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  if (/^https?:\/\//i.test(to)) {
+    return (
+      <a href={to} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 interface Slide {
   key: string;
@@ -104,10 +119,10 @@ export default function OffersCarousel({
 
         <div className="flex w-full flex-col items-start gap-3">
           <h1 className="w-full text-2xl leading-tight font-bold tracking-[-0.6px] text-white sm:text-4xl lg:text-5xl lg:tracking-[-1.2px]">
-            <Link to={slide.enlace}>
+            <EnlaceSlide to={slide.enlace}>
               {slide.tituloBlanco}
               <span className="text-brand-light">{slide.tituloDestacado}</span>
-            </Link>
+            </EnlaceSlide>
           </h1>
         </div>
 
@@ -124,13 +139,13 @@ export default function OffersCarousel({
             </span>
           </div>
         ) : (
-          <Link
+          <EnlaceSlide
             to={slide.enlace}
             className="mt-auto inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-110"
           >
             Ver más
             <Icon name="arrow_forward" className="text-base!" />
-          </Link>
+          </EnlaceSlide>
         )}
       </div>
 

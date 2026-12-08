@@ -1,8 +1,13 @@
+import { shippingConfig } from '../config/env.js';
 import * as cartService from '../services/cart.service.js';
 import { InventoryError } from '../services/inventory.service.js';
 
 const ENTERO_POSITIVO = /^[1-9]\d*$/;
 const ITEMS_MAXIMOS_MERGE = 50;
+
+export function getConfig(_req, res) {
+  res.json(shippingConfig);
+}
 
 const esIdValido = (valor) =>
   (typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0) ||

@@ -34,6 +34,12 @@ describe('GET /api/cart', () => {
     assert.equal(res.status, 401);
   });
 
+  it('GET /api/cart/config es público y devuelve la configuración de envío', async () => {
+    const res = await fetch(`${baseUrl}/api/cart/config`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), shippingConfig);
+  });
+
   it('devuelve carrito vacío con totales en 0 cuando el usuario no tiene ítems', async () => {
     mock.method(db, 'query', async (_sql, params) => {
       assert.deepEqual(params, ['21']);
