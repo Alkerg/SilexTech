@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import LandingPage from './pages/LandingPage/LandingPage';
+import CartPage from './pages/Cart/CartPage';
 import ProfilePage from './pages/Profile/ProfilePage';
 import PlaceholderPage from './pages/Placeholder/PlaceholderPage';
 import ProductDetailPage from './pages/ProductDetail/ProductDetailPage';
@@ -11,7 +12,7 @@ export const router = createBrowserRouter([
   { path: '/buscar', element: <SearchPage /> },
   { path: '/search', element: <SearchPage /> },
   { path: '/producto/:id', element: <ProductDetailPage /> },
-  { path: '/carrito', element: <PlaceholderPage title="Carrito" /> },
+  { path: '/carrito', element: <CartPage /> },
   {
     path: '/perfil',
     element: (
