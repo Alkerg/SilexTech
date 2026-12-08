@@ -108,6 +108,7 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
     e.preventDefault();
     const q = busqueda.trim();
     if (!q) return;
+    setBusqueda(q);
     setMenu(null);
     setSugerenciasAbiertas(false);
     setIndiceActivo(-1);
