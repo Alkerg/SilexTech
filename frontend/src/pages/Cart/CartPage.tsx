@@ -1,17 +1,17 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useCart } from '../../context/CartContext';
+import { useCart, type ItemCarrito } from '../../context/CartContext';
 import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import Spinner from '../../shared/Spinner/Spinner';
-import type { PedidoConItems } from '../../types/database';
 
 const precio = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 export default function CartPage() {
+  const navigate = useNavigate();
   const { user, abrirModal } = useAuth();
   const {
     items,
@@ -22,13 +22,24 @@ export default function CartPage() {
     total,
     cargando,
     error,
+    erroresStock,
     actualizarCantidad,
     eliminar,
     finalizarCompra,
   } = useCart();
+  const errorStockPorId = new Map(erroresStock.map((e) => [e.id_producto, e]));
   const [ocupadoId, setOcupadoId] = useState<number | null>(null);
+  const [itemAEliminar, setItemAEliminar] = useState<ItemCarrito | null>(null);
   const [finalizando, setFinalizando] = useState(false);
-  const [pedidoCreado, setPedidoCreado] = useState<PedidoConItems | null>(null);
+
+  useEffect(() => {
+    if (!itemAEliminar) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && ocupadoId === null) setItemAEliminar(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [itemAEliminar, ocupadoId]);
 
   const cambiarCantidad = async (productId: number, cantidad: number) => {
     setOcupadoId(productId);
@@ -39,20 +50,27 @@ export default function CartPage() {
     }
   };
 
-  const quitarItem = async (productId: number) => {
-    setOcupadoId(productId);
+  const confirmarEliminacion = async () => {
+    if (!itemAEliminar) return;
+    const { product_id } = itemAEliminar;
+    setOcupadoId(product_id);
     try {
-      await eliminar(productId);
+      await eliminar(product_id);
+      setItemAEliminar(null);
     } finally {
       setOcupadoId(null);
     }
   };
 
   const comprar = async () => {
+    if (!user) {
+      abrirModal('login');
+      return;
+    }
     setFinalizando(true);
     try {
       const pedido = await finalizarCompra();
-      if (pedido) setPedidoCreado(pedido);
+      if (pedido) navigate(`/pedido/${pedido.id_pedido}/confirmacion`, { state: { pedido } });
     } finally {
       setFinalizando(false);
     }
@@ -78,37 +96,22 @@ export default function CartPage() {
         </div>
 
         {error && (
-          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {error}
+          <div role="alert" className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <p className="font-semibold">{error}</p>
+            {erroresStock.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-xs text-rose-700">
+                {erroresStock.map((e) => (
+                  <li key={e.id_producto}>
+                    <span className="font-semibold">{e.titulo}</span>: solicitaste {e.solicitado}, disponible{' '}
+                    {e.disponible}.
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
-        {pedidoCreado && (
-          <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2.5">
-              <Icon name="check_circle" className="text-2xl! text-emerald-600" />
-              <div>
-                <p className="font-bold">¡Pedido #{pedidoCreado.id_pedido} creado con éxito!</p>
-                <p className="text-xs text-emerald-700">
-                  Total registrado: {precio.format(pedidoCreado.total)} · Estado: {pedidoCreado.estado}
-                </p>
-              </div>
-            </div>
-            <Link to="/perfil" className="text-sm font-semibold text-emerald-800 hover:underline">
-              Ver mis pedidos
-            </Link>
-          </div>
-        )}
-
-        {!user ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-white p-12 text-center">
-            <Icon name="shopping_cart" className="text-5xl! text-slate-300" />
-            <p className="text-base font-medium text-slate-700">Inicia sesión para ver y guardar tu carrito.</p>
-            <Button icon="login" onClick={() => abrirModal('login')}>
-              Iniciar sesión
-            </Button>
-          </div>
-        ) : cargando ? (
+        {cargando ? (
           <div className="flex items-center justify-center py-16">
             <Spinner size="lg" />
           </div>
@@ -125,10 +128,13 @@ export default function CartPage() {
             <section className="flex flex-col gap-3 lg:col-span-2">
               {items.map((item) => {
                 const ocupado = ocupadoId === item.product_id;
+                const falloStock = errorStockPorId.get(item.product_id);
                 return (
                   <article
                     key={item.id}
-                    className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
+                    className={`flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                      falloStock ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-white'
+                    }`}
                   >
                     <Link
                       to={`/producto/${item.product_id}`}
@@ -154,7 +160,11 @@ export default function CartPage() {
                           <span className="text-xs text-slate-400 line-through">{precio.format(item.precio)}</span>
                         )}
                       </div>
-                      <span className="text-xs text-slate-500">Stock disponible: {item.stock}</span>
+                      <span className={`text-xs ${falloStock ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>
+                        {falloStock
+                          ? `Stock insuficiente: solo quedan ${falloStock.disponible} disponible(s)`
+                          : `Stock disponible: ${item.stock}`}
+                      </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
@@ -190,7 +200,7 @@ export default function CartPage() {
                         type="button"
                         aria-label={`Eliminar ${item.titulo}`}
                         disabled={ocupado}
-                        onClick={() => quitarItem(item.product_id)}
+                        onClick={() => setItemAEliminar(item)}
                         className="flex cursor-pointer items-center justify-center rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                       >
                         <Icon name="delete" className="text-xl!" />
@@ -224,20 +234,63 @@ export default function CartPage() {
                 <span>{precio.format(total)}</span>
               </div>
               <Button
-                icon="shopping_bag"
+                icon="payments"
                 loading={finalizando}
                 disabled={ocupadoId !== null}
                 onClick={comprar}
                 className="w-full"
               >
-                Finalizar compra
+                Pagar
               </Button>
+              {!user && (
+                <p className="text-center text-xs text-slate-500">
+                  Inicia sesión para completar el pago.
+                </p>
+              )}
             </aside>
           </div>
         )}
       </main>
 
       <Footer />
+
+      {itemAEliminar && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-title"
+          onClick={() => ocupadoId === null && setItemAEliminar(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <Icon name="delete" className="text-xl!" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h2 id="confirm-delete-title" className="text-base font-bold text-slate-900">
+                  Eliminar producto
+                </h2>
+                <p className="text-sm text-slate-600">
+                  ¿Seguro que quieres quitar <strong className="text-slate-900">{itemAEliminar.titulo}</strong> de tu
+                  carrito?
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={ocupadoId !== null} onClick={() => setItemAEliminar(null)}>
+                Cancelar
+              </Button>
+              <Button variant="danger" loading={ocupadoId === itemAEliminar.product_id} onClick={confirmarEliminacion}>
+                Eliminar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

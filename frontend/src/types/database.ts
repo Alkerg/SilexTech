@@ -25,6 +25,7 @@ export interface Producto {
   id_categoria: number | null;
   id_subcategoria?: number | null;
   marca_id?: number | null;
+  stock?: number;
 }
 
 export interface ProductoConCategoria extends Producto {
