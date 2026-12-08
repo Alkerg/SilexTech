@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEventHandler } from 'react';
+import { useEffect, useRef, useState, type KeyboardEventHandler, type SubmitEventHandler } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Button from '../Button/Button';
 import Icon from '../Icon/Icon';
@@ -7,12 +7,13 @@ import avatar from '../../assets/landing/avatar.png';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { categoriasMock } from '../../data/landingMock';
-import { getCategorias } from '../../services/api';
-import type { Categoria } from '../../types/database';
+import { getCategorias, getProductos } from '../../services/api';
+import type { Categoria, ProductoConCategoria } from '../../types/database';
 
 type Menu = 'categorias' | 'perfil' | null;
 
 let categoriasCache: Categoria[] | null = null;
+let productosCache: ProductoConCategoria[] | null = null;
 
 export default function Navbar({ categorias: categoriasProp }: { categorias?: Categoria[] }) {
   const navigate = useNavigate();
@@ -21,13 +22,33 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
   const { user, abrirModal, cerrarSesion } = useAuth();
   const { totalItems } = useCart();
   const [categoriasInternas, setCategoriasInternas] = useState<Categoria[]>(categoriasCache ?? []);
+  const [productos, setProductos] = useState<ProductoConCategoria[]>(productosCache ?? []);
   const [menu, setMenu] = useState<Menu>(null);
   const [busqueda, setBusqueda] = useState(queryUrl);
+  const [busquedaMobileAbierta, setBusquedaMobileAbierta] = useState(Boolean(queryUrl));
+  const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
+  const [indiceActivo, setIndiceActivo] = useState(-1);
   const contenedor = useRef<HTMLElement>(null);
+  const inputBusqueda = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setBusqueda(queryUrl);
+    if (queryUrl) setBusquedaMobileAbierta(true);
   }, [queryUrl]);
+
+  useEffect(() => {
+    if (productosCache !== null) return;
+    let activo = true;
+    getProductos()
+      .then((data) => {
+        productosCache = data;
+        if (activo) setProductos(data);
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const categorias = categoriasProp ?? categoriasInternas;
 
@@ -53,7 +74,11 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
 
   useEffect(() => {
     const fuera = (e: MouseEvent) => {
-      if (!contenedor.current?.contains(e.target as Node)) setMenu(null);
+      if (!contenedor.current?.contains(e.target as Node)) {
+        setMenu(null);
+        setSugerenciasAbiertas(false);
+        setIndiceActivo(-1);
+      }
     };
     document.addEventListener('mousedown', fuera);
     return () => {
@@ -63,12 +88,63 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
 
   const alternar = (m: Exclude<Menu, null>) => setMenu((actual) => (actual === m ? null : m));
 
+  const textoBusqueda = busqueda.trim().toLowerCase();
+  const sugerencias = textoBusqueda
+    ? productos
+        .filter((p) =>
+          [p.titulo, p.marca_nombre, p.categoria_nombre].some((v) => v?.toLowerCase().includes(textoBusqueda)),
+        )
+        .slice(0, 6)
+    : [];
+  const mostrarSugerencias = sugerenciasAbiertas && sugerencias.length > 0;
+  const activo = mostrarSugerencias && indiceActivo >= 0 && indiceActivo < sugerencias.length ? indiceActivo : -1;
+
+  const seleccionarSugerencia = (producto: ProductoConCategoria) => {
+    setBusqueda(producto.titulo);
+    setSugerenciasAbiertas(false);
+    setIndiceActivo(-1);
+    setMenu(null);
+    navigate(`/search?q=${encodeURIComponent(producto.titulo)}`);
+  };
+
   const buscar: SubmitEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
     const q = busqueda.trim();
     if (!q) return;
+    setBusqueda(q);
     setMenu(null);
+    setSugerenciasAbiertas(false);
+    setIndiceActivo(-1);
     navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
+
+  const manejarTeclasBusqueda: KeyboardEventHandler<HTMLInputElement> = (e) => {
+    if (e.key === 'ArrowDown') {
+      if (sugerencias.length === 0) return;
+      e.preventDefault();
+      if (!sugerenciasAbiertas) {
+        setSugerenciasAbiertas(true);
+        setIndiceActivo(0);
+      } else {
+        setIndiceActivo((i) => (i + 1) % sugerencias.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      if (!mostrarSugerencias) return;
+      e.preventDefault();
+      setIndiceActivo((i) => (i <= 0 ? sugerencias.length - 1 : i - 1));
+    } else if (e.key === 'Enter' && activo >= 0) {
+      e.preventDefault();
+      seleccionarSugerencia(sugerencias[activo]);
+    } else if (e.key === 'Escape') {
+      if (mostrarSugerencias) {
+        e.preventDefault();
+        setSugerenciasAbiertas(false);
+        setIndiceActivo(-1);
+      } else if (busquedaMobileAbierta) {
+        e.preventDefault();
+        setBusquedaMobileAbierta(false);
+      }
+    }
   };
 
   return (
@@ -135,21 +211,91 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
         )}
       </div>
 
-      <form role="search" onSubmit={buscar} className="order-last flex w-full items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2 md:order-none md:w-auto md:flex-1">
+      <form
+        id="navbar-search-form"
+        role="search"
+        onSubmit={buscar}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+            setSugerenciasAbiertas(false);
+            setIndiceActivo(-1);
+          }
+        }}
+        className={`relative order-last w-full items-center gap-2.5 rounded-md bg-slate-100 px-3.5 py-2 md:order-none md:flex md:w-auto md:flex-1 ${
+          busquedaMobileAbierta ? 'flex' : 'hidden'
+        }`}
+      >
         <button type="submit" aria-label="Buscar" className="flex cursor-pointer items-center text-slate-400 hover:text-brand">
           <Icon name="search" className="text-xl!" />
         </button>
         <input
+          ref={inputBusqueda}
           type="search"
+          role="combobox"
           aria-label="Buscar productos"
+          aria-autocomplete="list"
+          aria-expanded={mostrarSugerencias}
+          aria-controls="navbar-search-suggestions"
+          aria-activedescendant={activo >= 0 ? `navbar-suggestion-${activo}` : undefined}
           value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
+          onFocus={() => setSugerenciasAbiertas(true)}
+          onChange={(e) => {
+            setBusqueda(e.target.value);
+            setSugerenciasAbiertas(true);
+            setIndiceActivo(-1);
+          }}
+          onKeyDown={manejarTeclasBusqueda}
           placeholder="Buscar tarjetas gráficas, procesadores, monitores, SSDs..."
           className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
         />
+
+        {mostrarSugerencias && (
+          <ul
+            id="navbar-search-suggestions"
+            role="listbox"
+            className="absolute inset-x-0 top-full z-30 mt-2 flex flex-col rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+          >
+            {sugerencias.map((producto, i) => (
+              <li
+                key={producto.id}
+                id={`navbar-suggestion-${i}`}
+                role="option"
+                aria-selected={i === activo}
+                onMouseEnter={() => setIndiceActivo(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => seleccionarSugerencia(producto)}
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm ${
+                  i === activo ? 'bg-slate-100 text-brand-dark' : 'text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                <span className="truncate font-medium">{producto.titulo}</span>
+                {producto.categoria_nombre && (
+                  <span className="shrink-0 text-xs text-slate-400">{producto.categoria_nombre}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </form>
 
       <div className="relative flex items-center gap-3 sm:gap-5">
+        <button
+          type="button"
+          aria-label={busquedaMobileAbierta ? 'Cerrar búsqueda' : 'Abrir búsqueda'}
+          aria-expanded={busquedaMobileAbierta}
+          aria-controls="navbar-search-form"
+          onClick={() => {
+            setMenu(null);
+            setBusquedaMobileAbierta((abierta) => {
+              if (!abierta) requestAnimationFrame(() => inputBusqueda.current?.focus());
+              return !abierta;
+            });
+          }}
+          className="flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-700 hover:bg-slate-100 md:hidden"
+        >
+          <Icon name={busquedaMobileAbierta ? 'close' : 'search'} className="text-xl!" />
+        </button>
+
         <Link to="/carrito" aria-label="Carrito" className="relative size-6">
           <Icon name="shopping_cart" className="absolute top-0 left-0 text-slate-700" />
           <span className="absolute -top-1 left-3.5 flex size-4 items-center justify-center rounded-full bg-slate-900 text-[10px] leading-[1.2] font-bold text-white">
