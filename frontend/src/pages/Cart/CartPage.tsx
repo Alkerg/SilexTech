@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart, type ItemCarrito } from '../../context/CartContext';
 import Button from '../../shared/Button/Button';
@@ -7,11 +7,11 @@ import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import Spinner from '../../shared/Spinner/Spinner';
-import type { PedidoConItems } from '../../types/database';
 
 const precio = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 export default function CartPage() {
+  const navigate = useNavigate();
   const { user, abrirModal } = useAuth();
   const {
     items,
@@ -31,7 +31,6 @@ export default function CartPage() {
   const [ocupadoId, setOcupadoId] = useState<number | null>(null);
   const [itemAEliminar, setItemAEliminar] = useState<ItemCarrito | null>(null);
   const [finalizando, setFinalizando] = useState(false);
-  const [pedidoCreado, setPedidoCreado] = useState<PedidoConItems | null>(null);
 
   useEffect(() => {
     if (!itemAEliminar) return;
@@ -71,7 +70,7 @@ export default function CartPage() {
     setFinalizando(true);
     try {
       const pedido = await finalizarCompra();
-      if (pedido) setPedidoCreado(pedido);
+      if (pedido) navigate(`/pedido/${pedido.id_pedido}/confirmacion`, { state: { pedido } });
     } finally {
       setFinalizando(false);
     }
@@ -109,23 +108,6 @@ export default function CartPage() {
                 ))}
               </ul>
             )}
-          </div>
-        )}
-
-        {pedidoCreado && (
-          <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2.5">
-              <Icon name="check_circle" className="text-2xl! text-emerald-600" />
-              <div>
-                <p className="font-bold">¡Pedido #{pedidoCreado.id_pedido} creado con éxito!</p>
-                <p className="text-xs text-emerald-700">
-                  Total registrado: {precio.format(pedidoCreado.total)} · Estado: {pedidoCreado.estado}
-                </p>
-              </div>
-            </div>
-            <Link to="/perfil" className="text-sm font-semibold text-emerald-800 hover:underline">
-              Ver mis pedidos
-            </Link>
           </div>
         )}
 
