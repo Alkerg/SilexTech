@@ -256,3 +256,10 @@ export const clearCart = async (): Promise<CartResponse> => {
   const { data } = await apiClient.delete<CartResponse>('/cart');
   return data;
 };
+
+export const mergeCart = async (
+  items: { product_id: number; quantity: number }[]
+): Promise<CartResponse> => {
+  const { data } = await apiClient.post<CartResponse>('/cart/merge', { items });
+  return data;
+};

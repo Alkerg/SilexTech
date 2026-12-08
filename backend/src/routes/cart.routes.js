@@ -8,6 +8,7 @@ router.use(requireAuth);
 
 router.get('/', cartController.getCart);
 router.delete('/', cartController.clearCart);
+router.post('/merge', cartController.mergeCart);
 router.post('/items', cartController.addItem);
 router.patch('/items/:productId', cartController.updateItemQuantity);
 router.delete('/items/:productId', cartController.removeItem);

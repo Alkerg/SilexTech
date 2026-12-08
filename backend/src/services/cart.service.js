@@ -168,3 +168,77 @@ export async function vaciarCarrito(userId) {
   );
   return obtenerPorUsuario(userId);
 }
+
+/**
+ * Fusiona ítems de carrito invitado `[{ product_id, quantity }]` en el carrito del usuario.
+ * Suma cantidades si el producto ya está, limita al stock disponible y a CANTIDAD_MAXIMA,
+ * e ignora productos inexistentes o sin stock para no bloquear el inicio de sesión.
+ */
+export async function fusionarCarrito(userId, items) {
+  if (items.length === 0) {
+    return obtenerPorUsuario(userId);
+  }
+
+  const ids = items.map((i) => i.product_id);
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: carts } = await client.query(
+      `INSERT INTO carts (user_id)
+       VALUES ($1)
+       ON CONFLICT (user_id) DO UPDATE SET updated_at = NOW()
+       RETURNING id`,
+      [userId]
+    );
+    const cartId = carts[0].id;
+
+    const { rows: productos } = await client.query(
+      'SELECT id, stock FROM productos WHERE id = ANY($1::bigint[])',
+      [ids]
+    );
+    const stockPorId = new Map(productos.map((p) => [String(p.id), Number(p.stock)]));
+
+    const { rows: existentes } = await client.query(
+      'SELECT product_id, quantity FROM cart_items WHERE cart_id = $1 AND product_id = ANY($2::bigint[]) FOR UPDATE',
+      [cartId, ids]
+    );
+    const actualPorId = new Map(existentes.map((e) => [String(e.product_id), Number(e.quantity)]));
+
+    const idsFusion = [];
+    const cantidadesFusion = [];
+    for (const item of items) {
+      const id = String(item.product_id);
+      const stock = stockPorId.get(id);
+      if (!stock || stock <= 0) continue;
+
+      const actual = actualPorId.get(id) ?? 0;
+      const limite = Math.min(stock, CANTIDAD_MAXIMA);
+      const nuevaCantidad = Math.min(actual + item.quantity, limite);
+      if (nuevaCantidad <= 0) continue;
+
+      idsFusion.push(id);
+      cantidadesFusion.push(nuevaCantidad);
+    }
+
+    if (idsFusion.length > 0) {
+      await client.query(
+        `INSERT INTO cart_items (cart_id, product_id, quantity)
+         SELECT $1, x.product_id, x.quantity
+         FROM unnest($2::bigint[], $3::int[]) AS x(product_id, quantity)
+         ON CONFLICT (cart_id, product_id)
+         DO UPDATE SET quantity = EXCLUDED.quantity, updated_at = NOW()`,
+        [cartId, idsFusion, cantidadesFusion]
+      );
+    }
+
+    const carrito = await obtenerPorUsuario(userId, client);
+    await client.query('COMMIT');
+    return carrito;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
