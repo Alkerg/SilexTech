@@ -8,5 +8,6 @@ router.use(requireAuth);
 
 router.get('/', cartController.getCart);
 router.post('/items', cartController.addItem);
+router.patch('/items/:productId', cartController.updateItemQuantity);
 
 export default router;

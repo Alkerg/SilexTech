@@ -129,3 +129,44 @@ export async function agregarItem(userId, productId, quantity = 1) {
     client.release();
   }
 }
+
+export async function actualizarCantidad(userId, productId, quantity) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `SELECT ci.id, p.stock
+       FROM carts c
+       JOIN cart_items ci ON ci.cart_id = c.id
+       JOIN productos p ON p.id = ci.product_id
+       WHERE c.user_id = $1 AND ci.product_id = $2
+       FOR UPDATE OF ci`,
+      [userId, productId]
+    );
+    if (rows.length === 0) {
+      throw new CartError(404, 'Producto no encontrado en el carrito');
+    }
+
+    const stock = Number(rows[0].stock);
+    if (quantity > stock) {
+      throw new CartError(409, 'Stock insuficiente para el producto solicitado', {
+        stock_disponible: stock,
+      });
+    }
+
+    await client.query(
+      'UPDATE cart_items SET quantity = $1, updated_at = NOW() WHERE id = $2',
+      [quantity, rows[0].id]
+    );
+
+    const carrito = await obtenerPorUsuario(userId, client);
+    await client.query('COMMIT');
+    return carrito;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

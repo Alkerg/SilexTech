@@ -35,3 +35,26 @@ export async function addItem(req, res, next) {
     next(error);
   }
 }
+
+export async function updateItemQuantity(req, res, next) {
+  try {
+    const { productId } = req.params;
+    const { quantity } = req.body ?? {};
+    if (!esIdValido(productId)) {
+      return res.status(400).json({ error: 'El "productId" no es válido' });
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > cartService.CANTIDAD_MAXIMA) {
+      return res.status(400).json({
+        error: `La "quantity" debe ser un entero entre 1 y ${cartService.CANTIDAD_MAXIMA}`,
+      });
+    }
+
+    const carrito = await cartService.actualizarCantidad(req.user.id_usuario, productId, quantity);
+    res.json(carrito);
+  } catch (error) {
+    if (error instanceof cartService.CartError) {
+      return res.status(error.status).json({ error: error.message, ...error.detalles });
+    }
+    next(error);
+  }
+}
