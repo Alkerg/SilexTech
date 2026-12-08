@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useCart } from '../../context/CartContext';
+import { useCart, type ItemCarrito } from '../../context/CartContext';
 import Button from '../../shared/Button/Button';
 import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
@@ -25,8 +25,18 @@ export default function CartPage() {
     finalizarCompra,
   } = useCart();
   const [ocupadoId, setOcupadoId] = useState<number | null>(null);
+  const [itemAEliminar, setItemAEliminar] = useState<ItemCarrito | null>(null);
   const [finalizando, setFinalizando] = useState(false);
   const [pedidoCreado, setPedidoCreado] = useState<PedidoConItems | null>(null);
+
+  useEffect(() => {
+    if (!itemAEliminar) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && ocupadoId === null) setItemAEliminar(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [itemAEliminar, ocupadoId]);
 
   const cambiarCantidad = async (productId: number, cantidad: number) => {
     setOcupadoId(productId);
@@ -37,10 +47,13 @@ export default function CartPage() {
     }
   };
 
-  const quitarItem = async (productId: number) => {
-    setOcupadoId(productId);
+  const confirmarEliminacion = async () => {
+    if (!itemAEliminar) return;
+    const { product_id } = itemAEliminar;
+    setOcupadoId(product_id);
     try {
-      await eliminar(productId);
+      await eliminar(product_id);
+      setItemAEliminar(null);
     } finally {
       setOcupadoId(null);
     }
@@ -180,7 +193,7 @@ export default function CartPage() {
                         type="button"
                         aria-label={`Eliminar ${item.titulo}`}
                         disabled={ocupado}
-                        onClick={() => quitarItem(item.product_id)}
+                        onClick={() => setItemAEliminar(item)}
                         className="flex cursor-pointer items-center justify-center rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                       >
                         <Icon name="delete" className="text-xl!" />
@@ -228,6 +241,44 @@ export default function CartPage() {
       </main>
 
       <Footer />
+
+      {itemAEliminar && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-title"
+          onClick={() => ocupadoId === null && setItemAEliminar(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <Icon name="delete" className="text-xl!" />
+              </div>
+              <div className="flex flex-col gap-1">
+                <h2 id="confirm-delete-title" className="text-base font-bold text-slate-900">
+                  Eliminar producto
+                </h2>
+                <p className="text-sm text-slate-600">
+                  ¿Seguro que quieres quitar <strong className="text-slate-900">{itemAEliminar.titulo}</strong> de tu
+                  carrito?
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={ocupadoId !== null} onClick={() => setItemAEliminar(null)}>
+                Cancelar
+              </Button>
+              <Button variant="danger" loading={ocupadoId === itemAEliminar.product_id} onClick={confirmarEliminacion}>
+                Eliminar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
