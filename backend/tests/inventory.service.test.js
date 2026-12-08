@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { consultarDisponibilidad, InventoryError, validarStock } from '../src/services/inventory.service.js';
+import {
+  consultarDisponibilidad,
+  descontarStock,
+  InventoryError,
+  validarStock,
+} from '../src/services/inventory.service.js';
 
 describe('inventory.service.validarStock', () => {
   it('devuelve el stock disponible cuando alcanza para la cantidad solicitada', async () => {
@@ -73,5 +78,62 @@ describe('inventory.service.consultarDisponibilidad', () => {
     assert.equal(res.items[0].disponible, true);
     assert.equal(res.items[1].disponible, false);
     assert.equal(res.items[2].disponible, false);
+  });
+});
+
+describe('inventory.service.descontarStock', () => {
+  it('descuenta unidades con UPDATE ... WHERE stock >= cantidad en orden de id', async () => {
+    const consultas = [];
+    const client = {
+      query: async (sql, params) => {
+        consultas.push({ sql, params });
+        return { rows: [{ id: params[0], titulo: `Prod ${params[0]}`, stock: 5 - params[1] }] };
+      },
+    };
+
+    const res = await descontarStock(
+      [
+        { product_id: 9, quantity: 2 },
+        { product_id: 3, quantity: 1 },
+        { id_producto: 3, cantidad: 2 },
+      ],
+      client
+    );
+
+    assert.equal(consultas.length, 2);
+    assert.match(consultas[0].sql, /UPDATE productos/i);
+    assert.match(consultas[0].sql, /WHERE id = \$1 AND stock >= \$2/i);
+    assert.deepEqual(consultas[0].params, ['3', 3]);
+    assert.deepEqual(consultas[1].params, ['9', 2]);
+    assert.deepEqual(res, [
+      { id: 3, titulo: 'Prod 3', stock: 2 },
+      { id: 9, titulo: 'Prod 9', stock: 3 },
+    ]);
+  });
+
+  it('lanza InventoryError 409 si UPDATE no afecta filas y el producto existe sin stock suficiente', async () => {
+    const client = {
+      query: async (sql) => {
+        if (/UPDATE productos/i.test(sql)) return { rows: [] };
+        return { rows: [{ id: '7', titulo: 'Mouse', stock: 1 }] };
+      },
+    };
+
+    await assert.rejects(
+      () => descontarStock([{ product_id: 7, quantity: 3 }], client),
+      (err) =>
+        err instanceof InventoryError &&
+        err.status === 409 &&
+        err.detalles?.disponible === 1 &&
+        err.detalles?.solicitado === 3
+    );
+  });
+
+  it('lanza InventoryError 404 si el producto no existe', async () => {
+    const client = { query: async () => ({ rows: [] }) };
+    await assert.rejects(
+      () => descontarStock([{ product_id: 999, quantity: 1 }], client),
+      (err) => err instanceof InventoryError && err.status === 404
+    );
   });
 });

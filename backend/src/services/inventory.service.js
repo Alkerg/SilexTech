@@ -73,3 +73,71 @@ export async function consultarDisponibilidad(items, client = db) {
     inexistentes,
   };
 }
+
+/**
+ * Descuenta stock de uno o varios productos dentro de una transacción usando
+ * `UPDATE productos SET stock = stock - $2 WHERE id = $1 AND stock >= $2`.
+ * Si se recibe `client`, participa en la transacción del caller; si no, abre una propia.
+ */
+export async function descontarStock(items, client) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return [];
+  }
+
+  // Agrupa repetidos y ordena por id para evitar deadlocks en transacciones concurrentes.
+  const porId = new Map();
+  for (const item of items) {
+    const id = String(item.product_id ?? item.id_producto);
+    const cantidad = Number(item.quantity ?? item.cantidad ?? 1);
+    porId.set(id, (porId.get(id) ?? 0) + cantidad);
+  }
+  const ordenados = [...porId.entries()].sort(([a], [b]) => Number(a) - Number(b));
+
+  const transaccionPropia = !client;
+  const conn = client ?? (await db.pool.connect());
+
+  try {
+    if (transaccionPropia) await conn.query('BEGIN');
+
+    const actualizados = [];
+    for (const [id, cantidad] of ordenados) {
+      const { rows } = await conn.query(
+        `UPDATE productos
+         SET stock = stock - $2
+         WHERE id = $1 AND stock >= $2
+         RETURNING id, titulo, stock`,
+        [id, cantidad]
+      );
+
+      if (rows.length === 0) {
+        const { rows: existe } = await conn.query(
+          'SELECT id, titulo, stock FROM productos WHERE id = $1',
+          [id]
+        );
+        if (existe.length === 0) {
+          throw new InventoryError(404, 'Producto no encontrado', { id_producto: Number(id) });
+        }
+        throw new InventoryError(409, 'Stock insuficiente para el producto solicitado', {
+          id_producto: Number(id),
+          titulo: existe[0].titulo,
+          disponible: Number(existe[0].stock),
+          solicitado: cantidad,
+        });
+      }
+
+      actualizados.push({
+        id: Number(rows[0].id),
+        titulo: rows[0].titulo,
+        stock: Number(rows[0].stock),
+      });
+    }
+
+    if (transaccionPropia) await conn.query('COMMIT');
+    return actualizados;
+  } catch (error) {
+    if (transaccionPropia) await conn.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    if (transaccionPropia) conn.release();
+  }
+}
