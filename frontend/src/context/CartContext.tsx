@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import * as api from '../services/api';
+import ToastStack, { type ToastItem } from '../shared/Toast/Toast';
 import type { PedidoConItems, ProductoConCategoria } from '../types/database';
 
 export type ItemCarrito = api.CartItem;
@@ -27,6 +28,7 @@ interface CartContextValue {
 }
 
 const CLAVE_INVITADO = 'silextech_guest_cart';
+const MAX_TOASTS = 4;
 // shortcut: defaults espejo de backend/src/config/env.js hasta exponer endpoint público de config de envío
 const TARIFA_ENVIO_INVITADO = 9.99;
 const ENVIO_GRATIS_DESDE_INVITADO = 100;
@@ -107,6 +109,50 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [catalogo, setCatalogo] = useState<Map<number, ProductoConCategoria> | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const nextToastId = useRef(1);
+  const toastTimers = useRef<Map<number, number>>(new Map());
+
+  const cerrarToast = useCallback((id: number) => {
+    const timer = toastTimers.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimers.current.delete(id);
+    }
+    setToasts((actual) => actual.filter((t) => t.id !== id));
+  }, []);
+
+  const mostrarToast = useCallback(
+    (message: string, variant: 'success' | 'error' = 'success') => {
+      const id = nextToastId.current++;
+      setToasts((actual) => {
+        const siguientes = [...actual, { id, message, variant }];
+        if (siguientes.length > MAX_TOASTS) {
+          const descartados = siguientes.slice(0, siguientes.length - MAX_TOASTS);
+          for (const d of descartados) {
+            const timer = toastTimers.current.get(d.id);
+            if (timer !== undefined) {
+              window.clearTimeout(timer);
+              toastTimers.current.delete(d.id);
+            }
+          }
+          return siguientes.slice(-MAX_TOASTS);
+        }
+        return siguientes;
+      });
+      const timer = window.setTimeout(() => cerrarToast(id), 3000);
+      toastTimers.current.set(id, timer);
+    },
+    [cerrarToast]
+  );
+
+  useEffect(() => {
+    const timers = toastTimers.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   // Hidrata precios y stock reales desde Postgres para el carrito de invitado.
   useEffect(() => {
@@ -171,16 +217,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
           guardarInvitado(siguiente);
           return siguiente;
         });
+        mostrarToast('Producto añadido al carrito');
         return;
       }
       setError(null);
       try {
         setCart(await api.addCartItem(id_producto, cantidad));
+        mostrarToast('Producto añadido al carrito');
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo agregar el producto al carrito');
+        const msg = err instanceof Error ? err.message : 'No se pudo agregar el producto al carrito';
+        setError(msg);
+        mostrarToast(msg, 'error');
       }
     },
-    [user, catalogo]
+    [user, catalogo, mostrarToast]
   );
 
   const actualizarCantidad = useCallback(
@@ -271,6 +321,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      <ToastStack toasts={toasts} onClose={cerrarToast} />
     </CartContext.Provider>
   );
 }
