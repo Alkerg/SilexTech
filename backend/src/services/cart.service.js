@@ -170,3 +170,19 @@ export async function actualizarCantidad(userId, productId, quantity) {
     client.release();
   }
 }
+
+export async function eliminarItem(userId, productId) {
+  const { rows } = await db.query(
+    `DELETE FROM cart_items ci
+     USING carts c
+     WHERE ci.cart_id = c.id
+       AND c.user_id = $1
+       AND ci.product_id = $2
+     RETURNING ci.id`,
+    [userId, productId]
+  );
+  if (rows.length === 0) {
+    throw new CartError(404, 'Producto no encontrado en el carrito');
+  }
+  return obtenerPorUsuario(userId);
+}

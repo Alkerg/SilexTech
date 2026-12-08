@@ -58,3 +58,20 @@ export async function updateItemQuantity(req, res, next) {
     next(error);
   }
 }
+
+export async function removeItem(req, res, next) {
+  try {
+    const { productId } = req.params;
+    if (!esIdValido(productId)) {
+      return res.status(400).json({ error: 'El "productId" no es válido' });
+    }
+
+    const carrito = await cartService.eliminarItem(req.user.id_usuario, productId);
+    res.json(carrito);
+  } catch (error) {
+    if (error instanceof cartService.CartError) {
+      return res.status(error.status).json({ error: error.message, ...error.detalles });
+    }
+    next(error);
+  }
+}
