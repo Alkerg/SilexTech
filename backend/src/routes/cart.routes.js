@@ -7,6 +7,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', cartController.getCart);
+router.delete('/', cartController.clearCart);
 router.post('/items', cartController.addItem);
 router.patch('/items/:productId', cartController.updateItemQuantity);
 router.delete('/items/:productId', cartController.removeItem);

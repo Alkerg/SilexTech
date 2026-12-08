@@ -75,4 +75,24 @@ describe('DELETE /api/cart/items/:productId', () => {
       total: 0,
     });
   });
+
+  it('DELETE /api/cart vacía todos los ítems del carrito del usuario', async () => {
+    let llamada = 0;
+    mock.method(db, 'query', async (sql, params) => {
+      llamada += 1;
+      if (llamada === 1) {
+        assert.match(sql, /DELETE FROM cart_items/);
+        assert.deepEqual(params, ['21']);
+        return { rows: [] };
+      }
+      assert.deepEqual(params, ['21']);
+      return { rows: [] };
+    });
+
+    const res = await fetch(`${baseUrl}/api/cart`, { method: 'DELETE', headers: auth });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.items, []);
+    assert.equal(body.total, 0);
+  });
 });

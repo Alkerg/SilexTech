@@ -1,6 +1,6 @@
 import db from '../config/db.js';
-import { calcularEnvio, shippingConfig } from '../config/env.js';
 import { validarStock } from './inventory.service.js';
+import { calcularSubtotalItem, calcularTotales } from './pricing.service.js';
 import { PRECIO_FINAL } from './product.service.js';
 
 export const CANTIDAD_MAXIMA = 99;
@@ -13,8 +13,6 @@ export class CartError extends Error {
     this.detalles = detalles;
   }
 }
-
-const redondear = (n) => Math.round(n * 100) / 100;
 
 const SELECT_ITEMS_CARRITO = `
   SELECT
@@ -55,22 +53,13 @@ export async function obtenerPorUsuario(userId, client = db) {
       en_oferta: Boolean(row.en_oferta),
       precio_oferta: row.precio_oferta === null ? null : Number(row.precio_oferta),
       precio_actual,
-      subtotal: redondear(precio_actual * quantity),
+      subtotal: calcularSubtotalItem(precio_actual, quantity),
     };
   });
 
-  const total_items = items.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = redondear(items.reduce((acc, item) => acc + item.subtotal, 0));
-  const envio = redondear(calcularEnvio(subtotal));
-  const total = redondear(subtotal + envio);
-
   return {
     items,
-    total_items,
-    subtotal,
-    envio,
-    envio_gratis_desde: shippingConfig.freeFrom,
-    total,
+    ...calcularTotales(items),
   };
 }
 
@@ -167,5 +156,15 @@ export async function eliminarItem(userId, productId) {
   if (rows.length === 0) {
     throw new CartError(404, 'Producto no encontrado en el carrito');
   }
+  return obtenerPorUsuario(userId);
+}
+
+export async function vaciarCarrito(userId) {
+  await db.query(
+    `DELETE FROM cart_items ci
+     USING carts c
+     WHERE ci.cart_id = c.id AND c.user_id = $1`,
+    [userId]
+  );
   return obtenerPorUsuario(userId);
 }

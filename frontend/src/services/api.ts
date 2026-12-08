@@ -206,3 +206,53 @@ export const actualizarPerfil = async (perfilData: ActualizarPerfilData): Promis
   const { data } = await apiClient.put<SesionResponse>('/auth/me', perfilData);
   return data;
 };
+
+// --- Carrito (requiere sesión) ---
+
+export interface CartItem {
+  id: number;
+  product_id: number;
+  titulo: string;
+  imagen_url: string | null;
+  quantity: number;
+  stock: number;
+  precio: number;
+  en_oferta: boolean;
+  precio_oferta: number | null;
+  precio_actual: number;
+  subtotal: number;
+}
+
+export interface CartResponse {
+  items: CartItem[];
+  total_items: number;
+  subtotal: number;
+  envio: number;
+  envio_gratis_desde: number;
+  total: number;
+}
+
+export const getCart = async (): Promise<CartResponse> => {
+  const { data } = await apiClient.get<CartResponse>('/cart');
+  return data;
+};
+
+export const addCartItem = async (product_id: number, quantity = 1): Promise<CartResponse> => {
+  const { data } = await apiClient.post<CartResponse>('/cart/items', { product_id, quantity });
+  return data;
+};
+
+export const updateCartItem = async (productId: number, quantity: number): Promise<CartResponse> => {
+  const { data } = await apiClient.patch<CartResponse>(`/cart/items/${productId}`, { quantity });
+  return data;
+};
+
+export const removeCartItem = async (productId: number): Promise<CartResponse> => {
+  const { data } = await apiClient.delete<CartResponse>(`/cart/items/${productId}`);
+  return data;
+};
+
+export const clearCart = async (): Promise<CartResponse> => {
+  const { data } = await apiClient.delete<CartResponse>('/cart');
+  return data;
+};

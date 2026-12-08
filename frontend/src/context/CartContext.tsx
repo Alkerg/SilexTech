@@ -1,47 +1,139 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useAuth } from './AuthContext';
+import * as api from '../services/api';
+import type { PedidoConItems } from '../types/database';
 
-export interface ItemCarrito {
-  id_producto: number;
-  cantidad: number;
-}
+export type ItemCarrito = api.CartItem;
 
 interface CartContextValue {
   items: ItemCarrito[];
   totalItems: number;
-  agregar: (id_producto: number, cantidad?: number) => void;
+  subtotal: number;
+  envio: number;
+  envioGratisDesde: number;
+  total: number;
+  cargando: boolean;
+  error: string | null;
+  agregar: (id_producto: number, cantidad?: number) => Promise<void>;
+  actualizarCantidad: (id_producto: number, cantidad: number) => Promise<void>;
+  eliminar: (id_producto: number) => Promise<void>;
+  finalizarCompra: () => Promise<PedidoConItems | null>;
+  recargar: () => Promise<void>;
 }
 
-const CLAVE = 'silextech_carrito';
+const CARRITO_VACIO: api.CartResponse = {
+  items: [],
+  total_items: 0,
+  subtotal: 0,
+  envio: 0,
+  envio_gratis_desde: 100,
+  total: 0,
+};
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-function leerCarrito(): ItemCarrito[] {
-  try {
-    localStorage.removeItem(CLAVE);
-    return JSON.parse(sessionStorage.getItem(CLAVE) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-// Carrito temporal por sesión de pestaña. La sincronización con carritos/carrito_item queda pendiente.
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<ItemCarrito[]>(leerCarrito);
+  const { user, abrirModal } = useAuth();
+  const [cart, setCart] = useState<api.CartResponse>(CARRITO_VACIO);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const agregar = (id_producto: number, cantidad = 1) => {
-    setItems((actual) => {
-      const existe = actual.some((i) => i.id_producto === id_producto);
-      const nuevo = existe
-        ? actual.map((i) => (i.id_producto === id_producto ? { ...i, cantidad: i.cantidad + cantidad } : i))
-        : [...actual, { id_producto, cantidad }];
-      sessionStorage.setItem(CLAVE, JSON.stringify(nuevo));
-      return nuevo;
-    });
-  };
+  const recargar = useCallback(async () => {
+    if (!user) {
+      setCart(CARRITO_VACIO);
+      setError(null);
+      return;
+    }
+    setCargando(true);
+    setError(null);
+    try {
+      setCart(await api.getCart());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cargar el carrito');
+    } finally {
+      setCargando(false);
+    }
+  }, [user]);
 
-  const totalItems = items.reduce((suma, i) => suma + i.cantidad, 0);
+  useEffect(() => {
+    void recargar();
+  }, [recargar]);
 
-  return <CartContext.Provider value={{ items, totalItems, agregar }}>{children}</CartContext.Provider>;
+  const agregar = useCallback(
+    async (id_producto: number, cantidad = 1) => {
+      if (!user) {
+        abrirModal('login');
+        return;
+      }
+      setError(null);
+      try {
+        setCart(await api.addCartItem(id_producto, cantidad));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo agregar el producto al carrito');
+      }
+    },
+    [user, abrirModal]
+  );
+
+  const actualizarCantidad = useCallback(async (id_producto: number, cantidad: number) => {
+    setError(null);
+    try {
+      setCart(await api.updateCartItem(id_producto, cantidad));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar la cantidad');
+    }
+  }, []);
+
+  const eliminar = useCallback(async (id_producto: number) => {
+    setError(null);
+    try {
+      setCart(await api.removeCartItem(id_producto));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar el producto');
+    }
+  }, []);
+
+  const finalizarCompra = useCallback(async (): Promise<PedidoConItems | null> => {
+    if (!user) {
+      abrirModal('login');
+      return null;
+    }
+    if (cart.items.length === 0) return null;
+
+    setError(null);
+    try {
+      const pedido = await api.crearPedido(
+        cart.items.map((item) => ({ id_producto: item.product_id, cantidad: item.quantity }))
+      );
+      setCart(await api.clearCart());
+      return pedido;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo finalizar la compra');
+      return null;
+    }
+  }, [user, abrirModal, cart.items]);
+
+  return (
+    <CartContext.Provider
+      value={{
+        items: cart.items,
+        totalItems: cart.total_items,
+        subtotal: cart.subtotal,
+        envio: cart.envio,
+        envioGratisDesde: cart.envio_gratis_desde,
+        total: cart.total,
+        cargando,
+        error,
+        agregar,
+        actualizarCantidad,
+        eliminar,
+        finalizarCompra,
+        recargar,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

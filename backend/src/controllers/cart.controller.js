@@ -74,3 +74,11 @@ export async function removeItem(req, res, next) {
     manejarError(error, res, next);
   }
 }
+
+export async function clearCart(req, res, next) {
+  try {
+    res.json(await cartService.vaciarCarrito(req.user.id_usuario));
+  } catch (error) {
+    manejarError(error, res, next);
+  }
+}
