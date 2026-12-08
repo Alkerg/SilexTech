@@ -2,6 +2,17 @@ import db from '../config/db.js';
 import { calcularEnvio, shippingConfig } from '../config/env.js';
 import { PRECIO_FINAL } from './product.service.js';
 
+export const CANTIDAD_MAXIMA = 99;
+
+export class CartError extends Error {
+  constructor(status, message, detalles) {
+    super(message);
+    this.name = 'CartError';
+    this.status = status;
+    this.detalles = detalles;
+  }
+}
+
 const redondear = (n) => Math.round(n * 100) / 100;
 
 const SELECT_ITEMS_CARRITO = `
@@ -26,8 +37,8 @@ const SELECT_ITEMS_CARRITO = `
   ORDER BY ci.id ASC
 `;
 
-export async function obtenerPorUsuario(userId) {
-  const { rows } = await db.query(SELECT_ITEMS_CARRITO, [userId]);
+export async function obtenerPorUsuario(userId, client = db) {
+  const { rows } = await client.query(SELECT_ITEMS_CARRITO, [userId]);
 
   const items = rows.map((row) => {
     const quantity = Number(row.quantity);
@@ -60,4 +71,61 @@ export async function obtenerPorUsuario(userId) {
     envio_gratis_desde: shippingConfig.freeFrom,
     total,
   };
+}
+
+export async function agregarItem(userId, productId, quantity = 1) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: productos } = await client.query(
+      'SELECT id, stock FROM productos WHERE id = $1',
+      [productId]
+    );
+    if (productos.length === 0) {
+      throw new CartError(404, 'Producto no encontrado');
+    }
+
+    const { rows: carts } = await client.query(
+      `INSERT INTO carts (user_id)
+       VALUES ($1)
+       ON CONFLICT (user_id) DO UPDATE SET updated_at = NOW()
+       RETURNING id`,
+      [userId]
+    );
+    const cartId = carts[0].id;
+
+    const { rows: existentes } = await client.query(
+      'SELECT quantity FROM cart_items WHERE cart_id = $1 AND product_id = $2 FOR UPDATE',
+      [cartId, productId]
+    );
+    const nuevaCantidad = (existentes[0] ? Number(existentes[0].quantity) : 0) + quantity;
+    const stock = Number(productos[0].stock);
+
+    if (nuevaCantidad > CANTIDAD_MAXIMA) {
+      throw new CartError(400, `No se pueden agregar más de ${CANTIDAD_MAXIMA} unidades de un mismo producto`);
+    }
+    if (nuevaCantidad > stock) {
+      throw new CartError(409, 'Stock insuficiente para el producto solicitado', {
+        stock_disponible: stock,
+      });
+    }
+
+    await client.query(
+      `INSERT INTO cart_items (cart_id, product_id, quantity)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (cart_id, product_id)
+       DO UPDATE SET quantity = cart_items.quantity + EXCLUDED.quantity, updated_at = NOW()`,
+      [cartId, productId, quantity]
+    );
+
+    const carrito = await obtenerPorUsuario(userId, client);
+    await client.query('COMMIT');
+    return carrito;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }

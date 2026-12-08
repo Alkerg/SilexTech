@@ -7,5 +7,6 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', cartController.getCart);
+router.post('/items', cartController.addItem);
 
 export default router;

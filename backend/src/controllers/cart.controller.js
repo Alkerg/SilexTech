@@ -1,9 +1,37 @@
 import * as cartService from '../services/cart.service.js';
 
+const ENTERO_POSITIVO = /^[1-9]\d*$/;
+
+const esIdValido = (valor) =>
+  (typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0) ||
+  (typeof valor === 'string' && ENTERO_POSITIVO.test(valor) && valor.length <= 18);
+
 export async function getCart(req, res, next) {
   try {
     res.json(await cartService.obtenerPorUsuario(req.user.id_usuario));
   } catch (error) {
+    next(error);
+  }
+}
+
+export async function addItem(req, res, next) {
+  try {
+    const { product_id, quantity = 1 } = req.body ?? {};
+    if (!esIdValido(product_id)) {
+      return res.status(400).json({ error: 'Debe enviar un "product_id" válido' });
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > cartService.CANTIDAD_MAXIMA) {
+      return res.status(400).json({
+        error: `La "quantity" debe ser un entero entre 1 y ${cartService.CANTIDAD_MAXIMA}`,
+      });
+    }
+
+    const carrito = await cartService.agregarItem(req.user.id_usuario, String(product_id), quantity);
+    res.status(201).json(carrito);
+  } catch (error) {
+    if (error instanceof cartService.CartError) {
+      return res.status(error.status).json({ error: error.message, ...error.detalles });
+    }
     next(error);
   }
 }
