@@ -9,7 +9,31 @@ const MARCAS_MAXIMAS = 50;
 
 export async function list(req, res, next) {
   try {
-    res.json(await productService.getAll());
+    const { page, limit } = req.query;
+    if (page === undefined && limit === undefined) {
+      return res.json(await productService.getAll());
+    }
+
+    let pagina = 1;
+    let limite = LIMITE_POR_DEFECTO;
+
+    if (page !== undefined && page !== '') {
+      if (typeof page !== 'string' || !ENTERO_POSITIVO.test(page) || page.length > 6) {
+        return res.status(400).json({ error: 'El parámetro "page" no es válido' });
+      }
+      pagina = Number(page);
+    }
+
+    if (limit !== undefined && limit !== '') {
+      if (typeof limit !== 'string' || !ENTERO_POSITIVO.test(limit) || Number(limit) > LIMITE_MAXIMO) {
+        return res.status(400).json({
+          error: `El parámetro "limit" debe ser un entero entre 1 y ${LIMITE_MAXIMO}`,
+        });
+      }
+      limite = Number(limit);
+    }
+
+    res.json(await productService.getPaginated({ page: pagina, limit: limite }));
   } catch (error) {
     next(error);
   }
@@ -83,6 +107,14 @@ function validarBusqueda(query) {
   }
 
   return { data: filtros };
+}
+
+export async function offers(req, res, next) {
+  try {
+    res.json(await productService.getOffers());
+  } catch (error) {
+    next(error);
+  }
 }
 
 export async function search(req, res, next) {
