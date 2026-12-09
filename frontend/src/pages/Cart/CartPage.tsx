@@ -7,8 +7,7 @@ import Footer from '../../shared/Footer/Footer';
 import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import Spinner from '../../shared/Spinner/Spinner';
-
-const precio = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+import { priceFormatter } from '../../shared/priceFormatter';
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -155,9 +154,9 @@ export default function CartPage() {
                         {item.titulo}
                       </Link>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-bold text-slate-900">{precio.format(item.precio_actual)}</span>
+                        <span className="text-sm font-bold text-slate-900">{priceFormatter.format(item.precio_actual)}</span>
                         {item.en_oferta && item.precio_actual < item.precio && (
-                          <span className="text-xs text-slate-400 line-through">{precio.format(item.precio)}</span>
+                          <span className="text-xs text-slate-400 line-through">{priceFormatter.format(item.precio)}</span>
                         )}
                       </div>
                       <span className={`text-xs ${falloStock ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>
@@ -193,7 +192,7 @@ export default function CartPage() {
                       </div>
 
                       <span className="min-w-20 text-right text-sm font-bold text-slate-900">
-                        {precio.format(item.subtotal)}
+                        {priceFormatter.format(item.subtotal)}
                       </span>
 
                       <button
@@ -216,22 +215,22 @@ export default function CartPage() {
               <div className="flex flex-col gap-2 text-sm text-slate-600">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span className="font-semibold text-slate-900">{precio.format(subtotal)}</span>
+                  <span className="font-semibold text-slate-900">{priceFormatter.format(subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Envío</span>
-                  <span className="font-semibold text-slate-900">{envio === 0 ? 'Gratis' : precio.format(envio)}</span>
+                  <span className="font-semibold text-slate-900">{envio === 0 ? 'Gratis' : priceFormatter.format(envio)}</span>
                 </div>
                 {envio > 0 && (
                   <p className="text-xs text-slate-500">
-                    Envío gratis a partir de {precio.format(envioGratisDesde)}.
+                    Envío gratis a partir de {priceFormatter.format(envioGratisDesde)}.
                   </p>
                 )}
               </div>
               <div className="h-px w-full bg-slate-200" />
               <div className="flex items-baseline justify-between text-base font-bold text-slate-900">
                 <span>Total</span>
-                <span>{precio.format(total)}</span>
+                <span>{priceFormatter.format(total)}</span>
               </div>
               <Button
                 icon="payments"

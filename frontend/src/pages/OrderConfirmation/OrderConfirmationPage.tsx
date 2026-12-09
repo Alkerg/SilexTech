@@ -7,8 +7,7 @@ import Icon from '../../shared/Icon/Icon';
 import Navbar from '../../shared/Navbar/Navbar';
 import Spinner from '../../shared/Spinner/Spinner';
 import type { PedidoConItems } from '../../types/database';
-
-const precio = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+import { priceFormatter } from '../../shared/priceFormatter';
 
 export default function OrderConfirmationPage() {
   const { id } = useParams();
@@ -100,11 +99,11 @@ export default function OrderConfirmationPage() {
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-slate-900">{art.titulo ?? 'Producto'}</p>
                         <p className="text-xs text-slate-500">
-                          {art.cantidad} × {precio.format(art.precio_unitario)}
+                          {art.cantidad} × {priceFormatter.format(art.precio_unitario)}
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 font-bold text-slate-900">{precio.format(art.subtotal)}</span>
+                    <span className="shrink-0 font-bold text-slate-900">{priceFormatter.format(art.subtotal)}</span>
                   </li>
                 ))}
               </ul>
@@ -113,7 +112,7 @@ export default function OrderConfirmationPage() {
 
               <div className="flex items-baseline justify-between text-base font-bold text-slate-900">
                 <span>Total</span>
-                <span>{precio.format(pedido.total)}</span>
+                <span>{priceFormatter.format(pedido.total)}</span>
               </div>
             </div>
 
