@@ -346,4 +346,15 @@ describe('API Admin (productos, stock, ofertas, banners y uploads)', () => {
     });
     assert.equal(ordenBannerExcesivo.status, 400);
   });
+
+  it('devuelve 400 ante JSON malformado en lugar de 500', async () => {
+    const res = await fetch(`${baseUrl}/productos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: '{ json-invalido',
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.error, /JSON malformado/i);
+  });
 });

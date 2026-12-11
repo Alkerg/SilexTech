@@ -37,8 +37,14 @@ app.use('/api', routes);
 
 // eslint-disable-next-line no-unused-vars
 app.use((error, req, res, _next) => {
+  if (error?.type === 'entity.too.large' || error?.status === 413) {
+    return res.status(413).json({ error: 'El cuerpo de la solicitud supera el tamaño máximo permitido' });
+  }
+  if (error?.type === 'entity.parse.failed' || (error instanceof SyntaxError && error?.status === 400)) {
+    return res.status(400).json({ error: 'JSON malformado en el cuerpo de la solicitud' });
+  }
   console.error(error);
-  res.status(500).json({ error: 'Error interno del servidor' });
+  return res.status(500).json({ error: 'Error interno del servidor' });
 });
 
 export default app;
