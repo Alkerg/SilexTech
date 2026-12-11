@@ -373,4 +373,16 @@ describe('API Admin (productos, stock, ofertas, banners y uploads)', () => {
       assert.equal(res.status, 400, `enlace "${enlace}" debería ser rechazado`);
     }
   });
+
+  it('restringe CORS solo a orígenes permitidos', async () => {
+    const permitido = await fetch(`${baseUrl.replace('/api', '')}/`, {
+      headers: { Origin: 'http://localhost:5173' },
+    });
+    assert.equal(permitido.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+
+    const bloqueado = await fetch(`${baseUrl.replace('/api', '')}/`, {
+      headers: { Origin: 'https://sitio-no-autorizado.com' },
+    });
+    assert.equal(bloqueado.headers.get('access-control-allow-origin'), null);
+  });
 });

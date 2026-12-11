@@ -14,7 +14,24 @@ const app = express();
 
 app.set('trust proxy', 1);
 
-app.use(cors());
+const ORIGENES_PERMITIDOS = (
+  process.env.CORS_ORIGINS ||
+  'https://silex-tech.vercel.app,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173'
+)
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || ORIGENES_PERMITIDOS.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+  })
+);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(morgan('dev'));
 app.use(express.json({ limit: '8mb' }));
