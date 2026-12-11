@@ -14,7 +14,10 @@ export class InventoryError extends Error {
  * Lanza InventoryError 404 si el producto no existe y 409 con `stock_disponible` si no alcanza.
  */
 export async function validarStock(productId, cantidadSolicitada, client = db) {
-  const { rows } = await client.query('SELECT id, stock FROM productos WHERE id = $1', [productId]);
+  const { rows } = await client.query(
+    'SELECT id, stock FROM productos WHERE id = $1 AND activo = TRUE',
+    [productId]
+  );
   if (rows.length === 0) {
     throw new InventoryError(404, 'Producto no encontrado');
   }
@@ -45,7 +48,7 @@ export async function consultarDisponibilidad(items, client = db) {
   const ids = [...new Set(normalizados.map((i) => i.product_id))];
 
   const { rows } = await client.query(
-    'SELECT id, titulo, stock FROM productos WHERE id = ANY($1::bigint[]) ORDER BY id',
+    'SELECT id, titulo, stock FROM productos WHERE id = ANY($1::bigint[]) AND activo = TRUE ORDER BY id',
     [ids]
   );
   const porId = new Map(rows.map((p) => [String(p.id), p]));
@@ -104,14 +107,14 @@ export async function descontarStock(items, client) {
       const { rows } = await conn.query(
         `UPDATE productos
          SET stock = stock - $2
-         WHERE id = $1 AND stock >= $2
+         WHERE id = $1 AND stock >= $2 AND activo = TRUE
          RETURNING id, titulo, stock`,
         [id, cantidad]
       );
 
       if (rows.length === 0) {
         const { rows: existe } = await conn.query(
-          'SELECT id, titulo, stock FROM productos WHERE id = $1',
+          'SELECT id, titulo, stock FROM productos WHERE id = $1 AND activo = TRUE',
           [id]
         );
         if (existe.length === 0) {
@@ -142,6 +145,8 @@ export async function descontarStock(items, client) {
   }
 }
 
+const MAX_CANTIDAD_REPOSICION = 1_000_000;
+
 /**
  * Suma `cantidad` unidades al stock de un producto.
  * Lanza InventoryError 400 si los parámetros son inválidos y 404 si el producto no existe.
@@ -152,17 +157,28 @@ export async function reponerStock(productId, cantidad, client = db) {
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new InventoryError(400, 'El id del producto debe ser un entero positivo');
   }
-  if (!Number.isSafeInteger(unidades) || unidades <= 0) {
-    throw new InventoryError(400, 'La cantidad a reponer debe ser un entero positivo');
+  if (!Number.isSafeInteger(unidades) || unidades <= 0 || unidades > MAX_CANTIDAD_REPOSICION) {
+    throw new InventoryError(
+      400,
+      `La cantidad a reponer debe ser un entero entre 1 y ${MAX_CANTIDAD_REPOSICION}`
+    );
   }
 
-  const { rows } = await client.query(
-    `UPDATE productos
-     SET stock = stock + $2
-     WHERE id = $1
-     RETURNING id, titulo, stock`,
-    [id, unidades]
-  );
+  let rows;
+  try {
+    ({ rows } = await client.query(
+      `UPDATE productos
+       SET stock = stock + $2
+       WHERE id = $1
+       RETURNING id, titulo, stock`,
+      [id, unidades]
+    ));
+  } catch (error) {
+    if (error.code === '22003') {
+      throw new InventoryError(400, 'El stock resultante supera el límite permitido');
+    }
+    throw error;
+  }
   if (rows.length === 0) {
     throw new InventoryError(404, 'Producto no encontrado');
   }

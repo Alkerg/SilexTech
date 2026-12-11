@@ -83,7 +83,7 @@ export async function crear(idUsuario, items) {
     const { rows: productos } = await client.query(
       `SELECT p.id, p.titulo, p.stock
        FROM productos p
-       WHERE p.id = ANY($1::bigint[])
+       WHERE p.id = ANY($1::bigint[]) AND p.activo = TRUE
        ORDER BY p.id
        FOR UPDATE`,
       [ids]

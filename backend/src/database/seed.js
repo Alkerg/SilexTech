@@ -14,6 +14,37 @@ export const DEMO_USER = {
   rol: 'cliente',
 };
 
+export const ADMIN_USER = {
+  nombre: 'Admin',
+  apellido: 'SilexTech',
+  email: (process.env.ADMIN_USER_EMAIL || 'admin@silextech.com').trim().toLowerCase(),
+  password: process.env.ADMIN_USER_PASSWORD || 'admin1234',
+  telefono: '+51 999 000 001',
+  rol: 'admin',
+};
+
+export async function seedAdminUser(dbClient) {
+  const passwordHash = await bcrypt.hash(ADMIN_USER.password, 10);
+  await dbClient.query(
+    `INSERT INTO usuarios (nombre, apellido, email, password_hash, telefono, rol)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (email) DO UPDATE SET
+       nombre = EXCLUDED.nombre,
+       apellido = EXCLUDED.apellido,
+       password_hash = EXCLUDED.password_hash,
+       telefono = EXCLUDED.telefono,
+       rol = 'admin'`,
+    [
+      ADMIN_USER.nombre,
+      ADMIN_USER.apellido,
+      ADMIN_USER.email,
+      passwordHash,
+      ADMIN_USER.telefono,
+      ADMIN_USER.rol,
+    ]
+  );
+}
+
 export async function seedDemoUser(dbClient) {
   const passwordHash = await bcrypt.hash(DEMO_USER.password, 10);
   await dbClient.query(
@@ -141,9 +172,12 @@ async function seed() {
         );
     `);
 
-    // 4. Usuario demo
+    // 4. Usuario demo y administrador
     await seedDemoUser(pool);
     console.log(`Usuario demo listo: ${DEMO_USER.email}`);
+
+    await seedAdminUser(pool);
+    console.log(`Usuario admin listo: ${ADMIN_USER.email}`);
 
     console.log('Seed sincronizado con éxito.');
   } catch (error) {

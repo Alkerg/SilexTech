@@ -25,21 +25,26 @@ export const PRECIO_FINAL = `
 export const ORDENES = ['relevancia', 'precio_asc', 'precio_desc'];
 
 export async function getAll() {
-  const { rows } = await db.query(SELECT_PRODUCTO);
+  const { rows } = await db.query(`${SELECT_PRODUCTO} WHERE p.activo = TRUE ORDER BY p.id ASC`);
+  return rows;
+}
+
+export async function getAllAdmin() {
+  const { rows } = await db.query(`${SELECT_PRODUCTO} ORDER BY p.activo DESC, p.id DESC`);
   return rows;
 }
 
 export async function getPaginated({ page, limit }) {
   const {
     rows: [{ total }],
-  } = await db.query('SELECT COUNT(*)::int AS total FROM productos');
+  } = await db.query('SELECT COUNT(*)::int AS total FROM productos WHERE activo = TRUE');
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const paginaActual = Math.min(page, totalPages);
   const offset = (paginaActual - 1) * limit;
 
   const { rows: items } = await db.query(
-    `${SELECT_PRODUCTO} ORDER BY p.id ASC LIMIT $1 OFFSET $2`,
+    `${SELECT_PRODUCTO} WHERE p.activo = TRUE ORDER BY p.id ASC LIMIT $1 OFFSET $2`,
     [limit, offset]
   );
 
@@ -49,7 +54,8 @@ export async function getPaginated({ page, limit }) {
 export async function getOffers() {
   const { rows } = await db.query(
     `${SELECT_PRODUCTO}
-     WHERE p.en_oferta = TRUE
+     WHERE p.activo = TRUE
+       AND p.en_oferta = TRUE
        AND p.precio_oferta IS NOT NULL
        AND p.precio_oferta < p.precio
      ORDER BY (p.precio - p.precio_oferta) / p.precio DESC, p.id ASC`
@@ -57,7 +63,8 @@ export async function getOffers() {
   return rows;
 }
 
-export async function getById(id) {
+export async function getById(id, { incluirInactivos = false } = {}) {
+  const filtroActivo = incluirInactivos ? '' : ' AND p.activo = TRUE';
   const { rows } = await db.query(
     `SELECT
        p.*,
@@ -76,7 +83,154 @@ export async function getById(id) {
          '[]'::json
        ) AS caracteristicas
      ${FROM_PRODUCTOS}
-     WHERE p.id = $1`,
+     WHERE p.id = $1${filtroActivo}`,
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
+export async function create(data) {
+  const { rows } = await db.query(
+    `INSERT INTO productos (
+       titulo,
+       descripcion,
+       precio,
+       imagen_url,
+       en_oferta,
+       precio_oferta,
+       en_carrusel,
+       orden_carrusel,
+       id_categoria,
+       id_subcategoria,
+       marca_id,
+       stock,
+       activo
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE)
+     RETURNING id`,
+    [
+      data.titulo,
+      data.descripcion ?? null,
+      data.precio,
+      data.imagen_url ?? null,
+      Boolean(data.en_oferta),
+      data.en_oferta ? data.precio_oferta : null,
+      Boolean(data.en_oferta && data.en_carrusel),
+      data.orden_carrusel ?? 0,
+      data.id_categoria ?? null,
+      data.id_subcategoria ?? null,
+      data.marca_id ?? null,
+      data.stock ?? 0,
+    ]
+  );
+
+  return getById(rows[0].id, { incluirInactivos: true });
+}
+
+export async function update(id, data) {
+  const actual = await getById(id, { incluirInactivos: true });
+  if (!actual) return null;
+
+  const precioFinal = data.precio !== undefined ? data.precio : Number(actual.precio);
+  const enOfertaFinal = data.en_oferta !== undefined ? Boolean(data.en_oferta) : Boolean(actual.en_oferta);
+  const precioOfertaFinal =
+    data.precio_oferta !== undefined
+      ? data.precio_oferta
+      : actual.precio_oferta === null
+        ? null
+        : Number(actual.precio_oferta);
+
+  if (enOfertaFinal) {
+    if (precioOfertaFinal === null || precioOfertaFinal >= precioFinal) {
+      const err = new Error('El precio de oferta debe ser menor al precio regular');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const activoFinal = data.activo !== undefined ? Boolean(data.activo) : Boolean(actual.activo ?? true);
+  const enCarruselFinal =
+    activoFinal && enOfertaFinal
+      ? data.en_carrusel !== undefined
+        ? Boolean(data.en_carrusel)
+        : Boolean(actual.en_carrusel)
+      : false;
+
+  const campos = {
+    titulo: data.titulo !== undefined ? data.titulo : actual.titulo,
+    descripcion: data.descripcion !== undefined ? data.descripcion : actual.descripcion,
+    precio: precioFinal,
+    imagen_url: data.imagen_url !== undefined ? data.imagen_url : actual.imagen_url,
+    en_oferta: enOfertaFinal,
+    precio_oferta: enOfertaFinal ? precioOfertaFinal : null,
+    en_carrusel: enCarruselFinal,
+    orden_carrusel: data.orden_carrusel !== undefined ? data.orden_carrusel : (actual.orden_carrusel ?? 0),
+    id_categoria: data.id_categoria !== undefined ? data.id_categoria : actual.id_categoria,
+    id_subcategoria: data.id_subcategoria !== undefined ? data.id_subcategoria : actual.id_subcategoria,
+    marca_id: data.marca_id !== undefined ? data.marca_id : actual.marca_id,
+    stock: data.stock !== undefined ? data.stock : Number(actual.stock ?? 0),
+    activo: activoFinal,
+  };
+
+  await db.query(
+    `UPDATE productos
+     SET titulo = $1,
+         descripcion = $2,
+         precio = $3,
+         imagen_url = $4,
+         en_oferta = $5,
+         precio_oferta = $6,
+         en_carrusel = $7,
+         orden_carrusel = $8,
+         id_categoria = $9,
+         id_subcategoria = $10,
+         marca_id = $11,
+         stock = $12,
+         activo = $13
+     WHERE id = $14`,
+    [
+      campos.titulo,
+      campos.descripcion,
+      campos.precio,
+      campos.imagen_url,
+      campos.en_oferta,
+      campos.precio_oferta,
+      campos.en_carrusel,
+      campos.orden_carrusel,
+      campos.id_categoria,
+      campos.id_subcategoria,
+      campos.marca_id,
+      campos.stock,
+      campos.activo,
+      id,
+    ]
+  );
+
+  return getById(id, { incluirInactivos: true });
+}
+
+export async function setStock(id, stock) {
+  const { rows } = await db.query(
+    `UPDATE productos
+     SET stock = $2
+     WHERE id = $1
+     RETURNING id, titulo, stock`,
+    [id, stock]
+  );
+  if (rows.length === 0) return null;
+  return {
+    id: Number(rows[0].id),
+    titulo: rows[0].titulo,
+    stock: Number(rows[0].stock),
+  };
+}
+
+export async function remove(id) {
+  const { rows } = await db.query(
+    `UPDATE productos
+     SET activo = FALSE, en_carrusel = FALSE
+     WHERE id = $1
+     RETURNING id, titulo, activo`,
     [id]
   );
   return rows[0] ?? null;
@@ -92,7 +246,7 @@ function coincide(columna, patron) {
 
 
 function construirWhere(filtros, { omitir = [] } = {}) {
-  const condiciones = [];
+  const condiciones = ['p.activo = TRUE'];
   const params = [];
   const param = (valor) => {
     params.push(valor);

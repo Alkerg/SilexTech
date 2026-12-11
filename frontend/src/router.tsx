@@ -6,6 +6,8 @@ import ProfilePage from './pages/Profile/ProfilePage';
 import PlaceholderPage from './pages/Placeholder/PlaceholderPage';
 import ProductDetailPage from './pages/ProductDetail/ProductDetailPage';
 import SearchPage from './pages/Search/SearchPage';
+import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
+import AdminProductFormPage from './pages/Admin/AdminProductFormPage';
 import ProtectedRoute from './shared/ProtectedRoute/ProtectedRoute';
 
 export const router = createBrowserRouter([
@@ -30,8 +32,29 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
-  { path: '/inventario', element: <PlaceholderPage title="Inventario" /> },
-  { path: '/inventario/nuevo', element: <PlaceholderPage title="Nuevo producto" /> },
-  { path: '/inventario/:id/editar', element: <PlaceholderPage title="Editar producto" /> },
+  {
+    path: '/inventario',
+    element: (
+      <ProtectedRoute requireAdmin>
+        <AdminDashboardPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/inventario/nuevo',
+    element: (
+      <ProtectedRoute requireAdmin>
+        <AdminProductFormPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/inventario/:id/editar',
+    element: (
+      <ProtectedRoute requireAdmin>
+        <AdminProductFormPage />
+      </ProtectedRoute>
+    ),
+  },
   { path: '*', element: <PlaceholderPage title="Página no encontrada" /> },
 ]);

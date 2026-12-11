@@ -235,3 +235,32 @@ export async function loginWithGoogle(idToken) {
   const usuarioRow = await obtenerOCrearUsuarioGoogle(payload);
   return crearSesion(usuarioRow);
 }
+
+export async function listUsers() {
+  const { rows } = await db.query(
+    `SELECT id_usuario, nombre, apellido, email, telefono, rol, fecha_registro
+     FROM usuarios
+     ORDER BY CASE WHEN rol = 'admin' THEN 0 ELSE 1 END, fecha_registro DESC, id_usuario ASC`
+  );
+  return rows.map(mapUsuario);
+}
+
+export async function updateUserRole(idUsuarioObjetivo, nuevoRol, idAdminActual) {
+  if (Number(idUsuarioObjetivo) === Number(idAdminActual)) {
+    throw httpError(400, 'No puedes modificar tu propio rol de administrador');
+  }
+
+  const { rows } = await db.query(
+    `UPDATE usuarios
+     SET rol = $1
+     WHERE id_usuario = $2
+     RETURNING id_usuario, nombre, apellido, email, telefono, rol, fecha_registro`,
+    [nuevoRol, idUsuarioObjetivo]
+  );
+
+  if (!rows[0]) {
+    throw httpError(404, 'Usuario no encontrado');
+  }
+
+  return mapUsuario(rows[0]);
+}

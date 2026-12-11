@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 import apiClient from './client';
-import type { Banner, Categoria, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
+import type { Banner, Categoria, Marca, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
 
 const aNumero = (valor: unknown): number => Number(valor);
 
@@ -32,6 +32,9 @@ const normalizarProducto = (p: ProductoConCategoria): ProductoConCategoria => ({
   precio: aNumero(p.precio),
   en_oferta: Boolean(p.en_oferta),
   precio_oferta: aNumeroONull(p.precio_oferta),
+  en_carrusel: Boolean(p.en_carrusel),
+  orden_carrusel: p.orden_carrusel === undefined || p.orden_carrusel === null ? 0 : aNumero(p.orden_carrusel),
+  activo: p.activo === undefined ? true : Boolean(p.activo),
   stock: p.stock === undefined || p.stock === null ? undefined : aNumero(p.stock),
 });
 
@@ -297,4 +300,157 @@ export const mergeCart = async (
 ): Promise<CartMergeResponse> => {
   const { data } = await apiClient.post<CartMergeResponse>('/cart/merge', { items });
   return data;
+};
+
+// --- Marcas ---
+
+export const getMarcas = async (): Promise<Marca[]> => {
+  const { data } = await apiClient.get<Marca[]>('/marcas');
+  return data.map((m) => ({
+    ...m,
+    id_marca: aNumero(m.id_marca),
+  }));
+};
+
+// --- Administración (requieren rol admin) ---
+
+export interface ProductoPayload {
+  titulo?: string;
+  descripcion?: string | null;
+  precio?: number;
+  imagen_url?: string | null;
+  en_oferta?: boolean;
+  precio_oferta?: number | null;
+  en_carrusel?: boolean;
+  orden_carrusel?: number;
+  id_categoria?: number | null;
+  id_subcategoria?: number | null;
+  marca_id?: number | null;
+  stock?: number;
+  activo?: boolean;
+}
+
+export interface BannerPayload {
+  titulo?: string;
+  imagen?: string;
+  enlace?: string | null;
+  orden?: number;
+  activo?: boolean;
+}
+
+const normalizarBanner = (b: Banner): Banner => ({
+  ...b,
+  id: aNumero(b.id),
+  orden: aNumero(b.orden),
+  activo: Boolean(b.activo),
+});
+
+export const getProductosAdmin = async (): Promise<ProductoConCategoria[]> => {
+  const { data } = await apiClient.get<ProductoConCategoria[]>('/productos/admin');
+  return data.map(normalizarProducto);
+};
+
+export const getProductoAdminPorId = async (id: number | string): Promise<ProductoConCategoria> => {
+  const { data } = await apiClient.get<ProductoConCategoria>(`/productos/admin/${encodeURIComponent(id)}`);
+  return normalizarProducto(data);
+};
+
+export const crearProducto = async (payload: ProductoPayload): Promise<ProductoConCategoria> => {
+  const { data } = await apiClient.post<ProductoConCategoria>('/productos', payload);
+  return normalizarProducto(data);
+};
+
+export const actualizarProducto = async (
+  id: number | string,
+  payload: ProductoPayload
+): Promise<ProductoConCategoria> => {
+  const { data } = await apiClient.patch<ProductoConCategoria>(`/productos/${encodeURIComponent(id)}`, payload);
+  return normalizarProducto(data);
+};
+
+export const reponerStockProducto = async (
+  id: number | string,
+  cantidad: number
+): Promise<{ id: number; titulo: string; stock: number }> => {
+  const { data } = await apiClient.patch<{ id: number; titulo: string; stock: number }>(
+    `/productos/${encodeURIComponent(id)}/stock`,
+    { cantidad }
+  );
+  return { ...data, id: aNumero(data.id), stock: aNumero(data.stock) };
+};
+
+export const establecerStockProducto = async (
+  id: number | string,
+  stock: number
+): Promise<{ id: number; titulo: string; stock: number }> => {
+  const { data } = await apiClient.patch<{ id: number; titulo: string; stock: number }>(
+    `/productos/${encodeURIComponent(id)}/stock`,
+    { stock }
+  );
+  return { ...data, id: aNumero(data.id), stock: aNumero(data.stock) };
+};
+
+export const eliminarProducto = async (id: number | string): Promise<void> => {
+  await apiClient.delete(`/productos/${encodeURIComponent(id)}`);
+};
+
+export const getBannersAdmin = async (): Promise<Banner[]> => {
+  const { data } = await apiClient.get<Banner[]>('/banners/admin');
+  return data.map(normalizarBanner);
+};
+
+export const crearBanner = async (payload: BannerPayload): Promise<Banner> => {
+  const { data } = await apiClient.post<Banner>('/banners', payload);
+  return normalizarBanner(data);
+};
+
+export const actualizarBanner = async (id: number | string, payload: BannerPayload): Promise<Banner> => {
+  const { data } = await apiClient.patch<Banner>(`/banners/${encodeURIComponent(id)}`, payload);
+  return normalizarBanner(data);
+};
+
+export const eliminarBanner = async (id: number | string): Promise<void> => {
+  await apiClient.delete(`/banners/${encodeURIComponent(id)}`);
+};
+
+function leerArchivoComoDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('No se pudo leer el archivo seleccionado'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Error al leer el archivo de imagen'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export const subirImagen = async (file: File): Promise<{ url: string; storage: string }> => {
+  const dataUrl = await leerArchivoComoDataUrl(file);
+  const { data } = await apiClient.post<{ url: string; storage: string }>('/uploads', { dataUrl });
+  return data;
+};
+
+export const getUsuariosAdmin = async (): Promise<Usuario[]> => {
+  const { data } = await apiClient.get<Usuario[]>('/auth/users');
+  return data.map((u) => ({
+    ...u,
+    id_usuario: aNumero(u.id_usuario),
+  }));
+};
+
+export const actualizarRolUsuario = async (
+  id: number | string,
+  rol: 'admin' | 'cliente'
+): Promise<Usuario> => {
+  const { data } = await apiClient.patch<{ user: Usuario }>(`/auth/users/${encodeURIComponent(id)}/rol`, {
+    rol,
+  });
+  return {
+    ...data.user,
+    id_usuario: aNumero(data.user.id_usuario),
+  };
 };

@@ -13,6 +13,7 @@ dist-ssr
 *.local
 .env
 node_modules/
+uploads/
 
 # Editor directories and files
 .vscode/*

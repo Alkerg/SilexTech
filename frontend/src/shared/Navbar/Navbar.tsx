@@ -15,6 +15,11 @@ type Menu = 'categorias' | 'perfil' | null;
 let categoriasCache: Categoria[] | null = null;
 let productosCache: ProductoConCategoria[] | null = null;
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function invalidarCacheNavbar() {
+  productosCache = null;
+}
+
 export default function Navbar({ categorias: categoriasProp }: { categorias?: Categoria[] }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -333,6 +338,15 @@ export default function Navbar({ categorias: categoriasProp }: { categorias?: Ca
                 >
                   <Icon name="person" className="text-[18px]!" /> Mi perfil
                 </Link>
+                {user.rol === 'admin' && (
+                  <Link
+                    to="/inventario"
+                    onClick={() => setMenu(null)}
+                    className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-slate-100"
+                  >
+                    <Icon name="inventory_2" className="text-[18px]!" /> Panel Admin
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => {

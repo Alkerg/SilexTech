@@ -32,7 +32,7 @@ const SELECT_ITEMS_CARRITO = `
   FROM carts c
   JOIN cart_items ci ON ci.cart_id = c.id
   JOIN productos p ON p.id = ci.product_id
-  WHERE c.user_id = $1
+  WHERE c.user_id = $1 AND p.activo = TRUE
   ORDER BY ci.id ASC
 `;
 
@@ -194,7 +194,7 @@ export async function fusionarCarrito(userId, items) {
     const cartId = carts[0].id;
 
     const { rows: productos } = await client.query(
-      'SELECT id, stock FROM productos WHERE id = ANY($1::bigint[])',
+      'SELECT id, stock FROM productos WHERE id = ANY($1::bigint[]) AND activo = TRUE',
       [ids]
     );
     const stockPorId = new Map(productos.map((p) => [String(p.id), Number(p.stock)]));
