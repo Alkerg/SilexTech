@@ -281,4 +281,34 @@ describe('API Admin (productos, stock, ofertas, banners y uploads)', () => {
     assert.equal(promover.status, 200);
     assert.equal((await promover.json()).user.rol, 'admin');
   });
+
+  it('impide comprar o agregar al carrito productos removidos (filtra activo = TRUE)', async () => {
+    const sqlEjecutados = [];
+    const mockClient = {
+      query: async (sql) => {
+        sqlEjecutados.push(sql);
+        if (/INSERT INTO carts/i.test(sql)) return { rows: [{ id: 1 }] };
+        return { rows: [] };
+      },
+      release: () => {},
+    };
+    mock.method(db.pool, 'connect', async () => mockClient);
+
+    const addCart = await fetch(`${baseUrl}/cart/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${clienteToken}` },
+      body: JSON.stringify({ product_id: 7, quantity: 1 }),
+    });
+    assert.equal(addCart.status, 404);
+    assert.ok(sqlEjecutados.some((sql) => /FROM productos WHERE id = \$1 AND activo = TRUE/i.test(sql)));
+
+    sqlEjecutados.length = 0;
+    const crearPedido = await fetch(`${baseUrl}/pedidos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${clienteToken}` },
+      body: JSON.stringify({ items: [{ id_producto: 7, cantidad: 1 }] }),
+    });
+    assert.equal(crearPedido.status, 404);
+    assert.ok(sqlEjecutados.some((sql) => /WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.activo = TRUE/i.test(sql)));
+  });
 });

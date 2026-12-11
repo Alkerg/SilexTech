@@ -14,7 +14,10 @@ export class InventoryError extends Error {
  * Lanza InventoryError 404 si el producto no existe y 409 con `stock_disponible` si no alcanza.
  */
 export async function validarStock(productId, cantidadSolicitada, client = db) {
-  const { rows } = await client.query('SELECT id, stock FROM productos WHERE id = $1', [productId]);
+  const { rows } = await client.query(
+    'SELECT id, stock FROM productos WHERE id = $1 AND activo = TRUE',
+    [productId]
+  );
   if (rows.length === 0) {
     throw new InventoryError(404, 'Producto no encontrado');
   }
@@ -45,7 +48,7 @@ export async function consultarDisponibilidad(items, client = db) {
   const ids = [...new Set(normalizados.map((i) => i.product_id))];
 
   const { rows } = await client.query(
-    'SELECT id, titulo, stock FROM productos WHERE id = ANY($1::bigint[]) ORDER BY id',
+    'SELECT id, titulo, stock FROM productos WHERE id = ANY($1::bigint[]) AND activo = TRUE ORDER BY id',
     [ids]
   );
   const porId = new Map(rows.map((p) => [String(p.id), p]));
@@ -104,14 +107,14 @@ export async function descontarStock(items, client) {
       const { rows } = await conn.query(
         `UPDATE productos
          SET stock = stock - $2
-         WHERE id = $1 AND stock >= $2
+         WHERE id = $1 AND stock >= $2 AND activo = TRUE
          RETURNING id, titulo, stock`,
         [id, cantidad]
       );
 
       if (rows.length === 0) {
         const { rows: existe } = await conn.query(
-          'SELECT id, titulo, stock FROM productos WHERE id = $1',
+          'SELECT id, titulo, stock FROM productos WHERE id = $1 AND activo = TRUE',
           [id]
         );
         if (existe.length === 0) {
