@@ -176,7 +176,7 @@ export async function vaciarCarrito(userId) {
  */
 export async function fusionarCarrito(userId, items) {
   if (items.length === 0) {
-    return obtenerPorUsuario(userId);
+    return { ...(await obtenerPorUsuario(userId)), ajustes: [] };
   }
 
   const ids = items.map((i) => i.product_id);
@@ -207,14 +207,23 @@ export async function fusionarCarrito(userId, items) {
 
     const idsFusion = [];
     const cantidadesFusion = [];
+    const ajustes = [];
     for (const item of items) {
       const id = String(item.product_id);
       const stock = stockPorId.get(id);
-      if (!stock || stock <= 0) continue;
-
       const actual = actualPorId.get(id) ?? 0;
+      const deseado = actual + item.quantity;
+
+      if (!stock || stock <= 0) {
+        ajustes.push({ product_id: Number(id), motivo: 'sin_stock', solicitado: deseado, aplicado: actual });
+        continue;
+      }
+
       const limite = Math.min(stock, CANTIDAD_MAXIMA);
-      const nuevaCantidad = Math.min(actual + item.quantity, limite);
+      const nuevaCantidad = Math.min(deseado, limite);
+      if (nuevaCantidad < deseado) {
+        ajustes.push({ product_id: Number(id), motivo: 'ajustado_stock', solicitado: deseado, aplicado: nuevaCantidad });
+      }
       if (nuevaCantidad <= 0) continue;
 
       idsFusion.push(id);
@@ -234,7 +243,7 @@ export async function fusionarCarrito(userId, items) {
 
     const carrito = await obtenerPorUsuario(userId, client);
     await client.query('COMMIT');
-    return carrito;
+    return { ...carrito, ajustes };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

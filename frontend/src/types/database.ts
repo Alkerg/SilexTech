@@ -33,6 +33,15 @@ export interface ProductoConCategoria extends Producto {
   marca_nombre?: string | null;
 }
 
+export interface Banner {
+  id: number;
+  imagen: string;
+  titulo: string;
+  enlace: string | null;
+  orden: number;
+  activo: boolean;
+}
+
 export interface Inventario {
   id_inventario: number;
   id_producto: number | null;

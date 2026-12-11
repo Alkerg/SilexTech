@@ -15,7 +15,8 @@
     "migrate:create": "node-pg-migrate create --migration-file-language sql",
     "migrate:up": "node-pg-migrate up",
     "migrate:down": "node-pg-migrate down",
-    "db:seed": "node src/database/seed.js"
+    "db:seed": "node src/database/seed.js",
+    "stock:add": "node src/database/restock.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

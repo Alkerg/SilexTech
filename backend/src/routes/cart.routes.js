@@ -4,6 +4,8 @@ import { requireAuth } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
+router.get('/config', cartController.getConfig);
+
 router.use(requireAuth);
 
 router.get('/', cartController.getCart);

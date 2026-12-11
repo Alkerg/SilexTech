@@ -29,8 +29,56 @@ export async function getAll() {
   return rows;
 }
 
+export async function getPaginated({ page, limit }) {
+  const {
+    rows: [{ total }],
+  } = await db.query('SELECT COUNT(*)::int AS total FROM productos');
+
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const paginaActual = Math.min(page, totalPages);
+  const offset = (paginaActual - 1) * limit;
+
+  const { rows: items } = await db.query(
+    `${SELECT_PRODUCTO} ORDER BY p.id ASC LIMIT $1 OFFSET $2`,
+    [limit, offset]
+  );
+
+  return { items, total, page: paginaActual, limit, totalPages };
+}
+
+export async function getOffers() {
+  const { rows } = await db.query(
+    `${SELECT_PRODUCTO}
+     WHERE p.en_oferta = TRUE
+       AND p.precio_oferta IS NOT NULL
+       AND p.precio_oferta < p.precio
+     ORDER BY (p.precio - p.precio_oferta) / p.precio DESC, p.id ASC`
+  );
+  return rows;
+}
+
 export async function getById(id) {
-  const { rows } = await db.query(`${SELECT_PRODUCTO} WHERE p.id = $1`, [id]);
+  const { rows } = await db.query(
+    `SELECT
+       p.*,
+       c.nombre AS categoria_nombre,
+       m.nombre AS marca_nombre,
+       COALESCE(
+         (SELECT json_agg(json_build_object('id', img.id, 'url', img.url, 'orden', img.orden) ORDER BY img.orden, img.id)
+          FROM producto_imagenes img
+          WHERE img.producto_id = p.id),
+         '[]'::json
+       ) AS imagenes,
+       COALESCE(
+         (SELECT json_agg(json_build_object('id', car.id, 'nombre', car.nombre, 'valor', car.valor) ORDER BY car.id)
+          FROM producto_caracteristicas car
+          WHERE car.producto_id = p.id),
+         '[]'::json
+       ) AS caracteristicas
+     ${FROM_PRODUCTOS}
+     WHERE p.id = $1`,
+    [id]
+  );
   return rows[0] ?? null;
 }
 

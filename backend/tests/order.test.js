@@ -31,7 +31,7 @@ const pedidoFila = {
 };
 
 /** Cliente de transacción falso: responde según el SQL y registra cada consulta. */
-function clienteFalso({ productos }) {
+function clienteFalso({ productos, subtotal = 50 }) {
   const consultas = [];
   const client = {
     released: false,
@@ -40,6 +40,7 @@ function clienteFalso({ productos }) {
       consultas.push({ sql, params });
       if (/FOR UPDATE/.test(sql)) return { rows: productos };
       if (/INSERT INTO pedidos/.test(sql)) return { rows: [{ id_pedido: '5' }] };
+      if (/SUM\(subtotal\)/.test(sql)) return { rows: [{ subtotal: String(subtotal) }] };
       if (/FROM pedidos pe/.test(sql)) return { rows: [pedidoFila] };
       return { rows: [], rowCount: 1 };
     },
@@ -183,7 +184,10 @@ describe('API /api/pedidos', () => {
       // Los repetidos se unen en una sola línea con la cantidad sumada.
       assert.deepEqual(insertItems.params, ['5', ['7'], [2]]);
       assert.ok(sqls.some((s) => /SET stock = p\.stock - x\.cantidad/.test(s)));
-      assert.ok(sqls.some((s) => /SET total = /.test(s)));
+      const updateTotal = client.consultas.find((c) => /UPDATE pedidos SET total = \$1/.test(c.sql));
+      assert.ok(updateTotal);
+      assert.equal(updateTotal.params[0], 59.99); // subtotal 50 + envío 9.99
+      assert.ok(sqls.some((s) => /DELETE FROM cart_items/.test(s)));
       assert.ok(client.released);
     });
 

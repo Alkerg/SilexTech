@@ -40,8 +40,11 @@ describe('GET /api/productos/:id', () => {
             id: '7',
             titulo: 'RTX 4090',
             precio: '19899.00',
+            stock: 5,
             categoria_nombre: 'Tarjetas Gráficas',
             marca_nombre: 'NVIDIA',
+            imagenes: [{ id: 1, url: 'https://img/rtx.png', orden: 1 }],
+            caracteristicas: [{ id: 1, nombre: 'VRAM', valor: '24 GB' }],
           },
         ],
       };
@@ -51,10 +54,15 @@ describe('GET /api/productos/:id', () => {
     assert.equal(res.status, 200);
     assert.match(executedSql, /WHERE p\.id = \$1/);
     assert.match(executedSql, /LEFT JOIN marcas/i);
+    assert.match(executedSql, /FROM producto_imagenes/i);
+    assert.match(executedSql, /FROM producto_caracteristicas/i);
     assert.deepEqual(executedParams, ['7']);
     const body = await res.json();
     assert.equal(body.titulo, 'RTX 4090');
     assert.equal(body.marca_nombre, 'NVIDIA');
+    assert.equal(body.stock, 5);
+    assert.equal(body.imagenes.length, 1);
+    assert.equal(body.caracteristicas[0].nombre, 'VRAM');
   });
 
   it('responde 404 cuando el producto no existe', async () => {

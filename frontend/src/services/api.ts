@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 import apiClient from './client';
-import type { Categoria, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
+import type { Banner, Categoria, PedidoConItems, ProductoConCategoria, Usuario } from '../types/database';
 
 const aNumero = (valor: unknown): number => Number(valor);
 
@@ -38,6 +38,16 @@ const normalizarProducto = (p: ProductoConCategoria): ProductoConCategoria => ({
 export const getProductos = async (): Promise<ProductoConCategoria[]> => {
   const { data } = await apiClient.get<ProductoConCategoria[]>('/productos');
   return data.map(normalizarProducto);
+};
+
+export const getBanners = async (): Promise<Banner[]> => {
+  const { data } = await apiClient.get<Banner[]>('/banners');
+  return data.map((b) => ({
+    ...b,
+    id: aNumero(b.id),
+    orden: aNumero(b.orden),
+    activo: Boolean(b.activo),
+  }));
 };
 
 export type OrdenBusqueda = 'relevancia' | 'precio_asc' | 'precio_desc';
@@ -253,6 +263,30 @@ export const removeCartItem = async (productId: number): Promise<CartResponse> =
   return data;
 };
 
+export interface ShippingConfig {
+  flatRate: number;
+  freeFrom: number;
+}
+
+export interface CartMergeAdjustment {
+  product_id: number;
+  motivo: 'sin_stock' | 'ajustado_stock';
+  solicitado: number;
+  aplicado: number;
+}
+
+export interface CartMergeResponse extends CartResponse {
+  ajustes?: CartMergeAdjustment[];
+}
+
+export const getShippingConfig = async (): Promise<ShippingConfig> => {
+  const { data } = await apiClient.get<ShippingConfig>('/cart/config');
+  return {
+    flatRate: aNumero(data.flatRate),
+    freeFrom: aNumero(data.freeFrom),
+  };
+};
+
 export const clearCart = async (): Promise<CartResponse> => {
   const { data } = await apiClient.delete<CartResponse>('/cart');
   return data;
@@ -260,7 +294,7 @@ export const clearCart = async (): Promise<CartResponse> => {
 
 export const mergeCart = async (
   items: { product_id: number; quantity: number }[]
-): Promise<CartResponse> => {
-  const { data } = await apiClient.post<CartResponse>('/cart/merge', { items });
+): Promise<CartMergeResponse> => {
+  const { data } = await apiClient.post<CartMergeResponse>('/cart/merge', { items });
   return data;
 };
