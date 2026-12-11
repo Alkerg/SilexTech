@@ -44,8 +44,8 @@ function validarBanner(body, { esCreacion = false } = {}) {
 
   if (body.orden !== undefined) {
     const orden = Number(body.orden);
-    if (!Number.isSafeInteger(orden) || orden < 0) {
-      return { error: 'El orden debe ser un entero mayor o igual a 0' };
+    if (!Number.isSafeInteger(orden) || orden < 0 || orden > 10_000) {
+      return { error: 'El orden debe ser un entero entre 0 y 10000' };
     }
     data.orden = orden;
   }

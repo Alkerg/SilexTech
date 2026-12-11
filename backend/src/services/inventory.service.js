@@ -145,6 +145,8 @@ export async function descontarStock(items, client) {
   }
 }
 
+const MAX_CANTIDAD_REPOSICION = 1_000_000;
+
 /**
  * Suma `cantidad` unidades al stock de un producto.
  * Lanza InventoryError 400 si los parámetros son inválidos y 404 si el producto no existe.
@@ -155,17 +157,28 @@ export async function reponerStock(productId, cantidad, client = db) {
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new InventoryError(400, 'El id del producto debe ser un entero positivo');
   }
-  if (!Number.isSafeInteger(unidades) || unidades <= 0) {
-    throw new InventoryError(400, 'La cantidad a reponer debe ser un entero positivo');
+  if (!Number.isSafeInteger(unidades) || unidades <= 0 || unidades > MAX_CANTIDAD_REPOSICION) {
+    throw new InventoryError(
+      400,
+      `La cantidad a reponer debe ser un entero entre 1 y ${MAX_CANTIDAD_REPOSICION}`
+    );
   }
 
-  const { rows } = await client.query(
-    `UPDATE productos
-     SET stock = stock + $2
-     WHERE id = $1
-     RETURNING id, titulo, stock`,
-    [id, unidades]
-  );
+  let rows;
+  try {
+    ({ rows } = await client.query(
+      `UPDATE productos
+       SET stock = stock + $2
+       WHERE id = $1
+       RETURNING id, titulo, stock`,
+      [id, unidades]
+    ));
+  } catch (error) {
+    if (error.code === '22003') {
+      throw new InventoryError(400, 'El stock resultante supera el límite permitido');
+    }
+    throw error;
+  }
   if (rows.length === 0) {
     throw new InventoryError(404, 'Producto no encontrado');
   }

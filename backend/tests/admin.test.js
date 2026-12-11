@@ -311,4 +311,39 @@ describe('API Admin (productos, stock, ofertas, banners y uploads)', () => {
     assert.equal(crearPedido.status, 404);
     assert.ok(sqlEjecutados.some((sql) => /WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.activo = TRUE/i.test(sql)));
   });
+
+  it('rechaza con 400 valores numéricos fuera de rango (precio, stock, cantidad y orden)', async () => {
+    mock.method(db, 'query', async (sql) => {
+      if (/SELECT rol FROM usuarios/i.test(sql)) return { rows: [{ rol: 'admin' }] };
+      throw new Error(`No debería consultar BD con valores fuera de rango: ${sql}`);
+    });
+
+    const precioExcesivo = await fetch(`${baseUrl}/productos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ titulo: 'Test', precio: 999_999_999_999 }),
+    });
+    assert.equal(precioExcesivo.status, 400);
+
+    const stockExcesivo = await fetch(`${baseUrl}/productos/7/stock`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ stock: 3_000_000_000 }),
+    });
+    assert.equal(stockExcesivo.status, 400);
+
+    const cantidadExcesiva = await fetch(`${baseUrl}/productos/7/stock`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ cantidad: 2_147_483_647 }),
+    });
+    assert.equal(cantidadExcesiva.status, 400);
+
+    const ordenBannerExcesivo = await fetch(`${baseUrl}/banners`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ titulo: 'Promo', imagen: 'https://img/a.jpg', orden: 3_000_000_000 }),
+    });
+    assert.equal(ordenBannerExcesivo.status, 400);
+  });
 });

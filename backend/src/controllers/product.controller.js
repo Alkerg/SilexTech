@@ -14,18 +14,22 @@ function esUrlImagenValida(url) {
   return /^(https?:\/\/\S+|\/uploads\/[^\s]+)$/i.test(url.trim());
 }
 
-function parsearEnteroOpcional(valor, { permitirCero = false } = {}) {
+const MAX_PRECIO = 99_999_999.99;
+const MAX_STOCK = 1_000_000;
+const MAX_ORDEN = 10_000;
+
+function parsearEnteroOpcional(valor, { permitirCero = false, max = Number.MAX_SAFE_INTEGER } = {}) {
   if (valor === undefined) return { omitido: true };
   if (valor === null || valor === '') return { valor: null };
   const n = Number(valor);
   const min = permitirCero ? 0 : 1;
-  if (!Number.isSafeInteger(n) || n < min) return { error: true };
+  if (!Number.isSafeInteger(n) || n < min || n > max) return { error: true };
   return { valor: n };
 }
 
-function parsearNumeroPositivo(valor) {
+function parsearNumeroPositivo(valor, { max = MAX_PRECIO } = {}) {
   const n = Number(valor);
-  if (valor === '' || valor === null || valor === undefined || !Number.isFinite(n) || n <= 0) {
+  if (valor === '' || valor === null || valor === undefined || !Number.isFinite(n) || n <= 0 || n > max) {
     return null;
   }
   return Math.round(n * 100) / 100;
@@ -100,9 +104,9 @@ function validarPayloadProducto(body, { esCreacion = false } = {}) {
   }
 
   if (body.orden_carrusel !== undefined) {
-    const res = parsearEnteroOpcional(body.orden_carrusel, { permitirCero: true });
+    const res = parsearEnteroOpcional(body.orden_carrusel, { permitirCero: true, max: MAX_ORDEN });
     if (res.error || res.valor === null) {
-      return { error: 'El orden del carrusel debe ser un entero mayor o igual a 0' };
+      return { error: `El orden del carrusel debe ser un entero entre 0 y ${MAX_ORDEN}` };
     }
     data.orden_carrusel = res.valor;
   }
@@ -118,9 +122,9 @@ function validarPayloadProducto(body, { esCreacion = false } = {}) {
   }
 
   if (body.stock !== undefined) {
-    const res = parsearEnteroOpcional(body.stock, { permitirCero: true });
+    const res = parsearEnteroOpcional(body.stock, { permitirCero: true, max: MAX_STOCK });
     if (res.error || res.valor === null) {
-      return { error: 'El stock debe ser un entero mayor o igual a 0' };
+      return { error: `El stock debe ser un entero entre 0 y ${MAX_STOCK}` };
     }
     data.stock = res.valor;
   }
@@ -356,8 +360,8 @@ export async function updateStock(req, res, next) {
 
     if (stock !== undefined) {
       const nuevoStock = Number(stock);
-      if (!Number.isSafeInteger(nuevoStock) || nuevoStock < 0) {
-        return res.status(400).json({ error: 'El stock debe ser un entero mayor o igual a 0' });
+      if (!Number.isSafeInteger(nuevoStock) || nuevoStock < 0 || nuevoStock > MAX_STOCK) {
+        return res.status(400).json({ error: `El stock debe ser un entero entre 0 y ${MAX_STOCK}` });
       }
       const resultado = await productService.setStock(id, nuevoStock);
       if (!resultado) {
