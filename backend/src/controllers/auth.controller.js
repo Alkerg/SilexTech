@@ -216,3 +216,37 @@ export async function google(req, res, next) {
     return next(error);
   }
 }
+
+const ENTERO_POSITIVO = /^[1-9]\d*$/;
+const ROLES_VALIDOS = new Set(['admin', 'cliente']);
+
+export async function listUsers(req, res, next) {
+  try {
+    const users = await authService.listUsers();
+    return res.status(200).json(users);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateUserRole(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!ENTERO_POSITIVO.test(id)) {
+      return res.status(400).json({ error: 'El id del usuario no es válido' });
+    }
+
+    const { rol } = req.body ?? {};
+    if (typeof rol !== 'string' || !ROLES_VALIDOS.has(rol)) {
+      return res.status(400).json({ error: 'El rol debe ser "admin" o "cliente"' });
+    }
+
+    const user = await authService.updateUserRole(id, rol, req.user.id_usuario);
+    return res.status(200).json({ user });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    return next(error);
+  }
+}

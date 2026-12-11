@@ -71,12 +71,20 @@ export default function OffersCarousel({
   banners?: Banner[];
   productos: ProductoConCategoria[];
 }) {
+  const ofertasValidas = productos.filter(
+    (p) => p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio
+  );
+  const ofertasSeleccionadas = ofertasValidas
+    .filter((p) => p.en_carrusel)
+    .sort((a, b) => (a.orden_carrusel ?? 0) - (b.orden_carrusel ?? 0) || a.id - b.id);
+
+  const slidesConfigurados: Slide[] = [
+    ...banners.map(aSlideBanner),
+    ...ofertasSeleccionadas.map(aSlideOferta),
+  ];
+
   const slides: Slide[] =
-    banners.length > 0
-      ? banners.map(aSlideBanner)
-      : productos
-          .filter((p) => p.en_oferta && p.precio_oferta !== null && p.precio_oferta < p.precio)
-          .map(aSlideOferta);
+    slidesConfigurados.length > 0 ? slidesConfigurados : ofertasValidas.map(aSlideOferta);
 
   const total = slides.length;
   const [indice, setIndice] = useState(0);

@@ -14,6 +14,11 @@ export interface Categoria {
   subcategorias?: Subcategoria[];
 }
 
+export interface Marca {
+  id_marca: number;
+  nombre: string;
+}
+
 export interface Producto {
   id: number;
   titulo: string;
@@ -22,6 +27,9 @@ export interface Producto {
   imagen_url: string | null;
   en_oferta: boolean | null;
   precio_oferta: number | null;
+  en_carrusel?: boolean;
+  orden_carrusel?: number;
+  activo?: boolean;
   id_categoria: number | null;
   id_subcategoria?: number | null;
   marca_id?: number | null;

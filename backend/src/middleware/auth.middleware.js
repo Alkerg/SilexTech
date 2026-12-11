@@ -1,3 +1,4 @@
+import db from '../config/db.js';
 import { verifyToken } from '../utils/auth.utils.js';
 
 const BEARER_REGEX = /^Bearer\s+(\S+)$/i;
@@ -28,6 +29,27 @@ export function requireAuth(req, res, next) {
   } catch (error) {
     const mensaje = error?.name === 'TokenExpiredError' ? 'La sesión ha expirado' : 'Token inválido';
     return res.status(401).json({ error: mensaje });
+  }
+}
+
+export async function requireAdmin(req, res, next) {
+  if (!req.user?.id_usuario) {
+    return res.status(401).json({ error: 'Token de autenticación requerido' });
+  }
+
+  try {
+    const { rows } = await db.query(
+      'SELECT rol FROM usuarios WHERE id_usuario = $1 LIMIT 1',
+      [req.user.id_usuario]
+    );
+    const rolActual = rows[0]?.rol;
+    if (rolActual !== 'admin') {
+      return res.status(403).json({ error: 'Acceso denegado: se requieren permisos de administrador' });
+    }
+    req.user.rol = rolActual;
+    return next();
+  } catch (error) {
+    return next(error);
   }
 }
 

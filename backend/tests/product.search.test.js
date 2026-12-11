@@ -72,7 +72,7 @@ describe('GET /api/productos/buscar', () => {
     assert.deepEqual(body.facetas.marcas, [{ id_marca: '3', nombre: 'NVIDIA', count: 12 }]);
 
     const { sql, params } = consultaItems();
-    assert.doesNotMatch(sql, /WHERE/);
+    assert.match(sql, /WHERE p\.activo = TRUE\s+ORDER BY/);
     assert.match(sql, /ORDER BY p\.id ASC/);
     assert.deepEqual(params, [12, 0]);
   });

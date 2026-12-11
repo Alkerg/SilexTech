@@ -16,7 +16,8 @@
     "migrate:up": "node-pg-migrate up",
     "migrate:down": "node-pg-migrate down",
     "db:seed": "node src/database/seed.js",
-    "stock:add": "node src/database/restock.js"
+    "stock:add": "node src/database/restock.js",
+    "admin:grant": "node src/database/setAdmin.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
