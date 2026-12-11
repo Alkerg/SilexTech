@@ -7,7 +7,7 @@ function esUrlValida(url, { permitirRutaRelativa = false } = {}) {
   const trimmed = url.trim();
   if (/^https?:\/\/\S+$/i.test(trimmed)) return true;
   if (/^\/uploads\/[^\s]+$/i.test(trimmed)) return true;
-  if (permitirRutaRelativa && /^\/[^\s]*$/.test(trimmed)) return true;
+  if (permitirRutaRelativa && /^\/(?![/\\])[^\s]*$/.test(trimmed)) return true;
   return false;
 }
 

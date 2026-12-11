@@ -357,4 +357,20 @@ describe('API Admin (productos, stock, ofertas, banners y uploads)', () => {
     const body = await res.json();
     assert.match(body.error, /JSON malformado/i);
   });
+
+  it('rechaza enlaces protocol-relative (//evil.com) en banners para evitar open redirect', async () => {
+    mock.method(db, 'query', async (sql) => {
+      if (/SELECT rol FROM usuarios/i.test(sql)) return { rows: [{ rol: 'admin' }] };
+      throw new Error(`No debería consultar BD con enlace inválido: ${sql}`);
+    });
+
+    for (const enlace of ['//evil.com', '/\\evil.com', 'javascript:alert(1)']) {
+      const res = await fetch(`${baseUrl}/banners`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ titulo: 'Promo', imagen: 'https://img/a.jpg', enlace }),
+      });
+      assert.equal(res.status, 400, `enlace "${enlace}" debería ser rechazado`);
+    }
+  });
 });
